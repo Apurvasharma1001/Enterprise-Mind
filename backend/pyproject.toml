@@ -1,0 +1,48 @@
+[project]
+name = "enterprisemind-backend"
+version = "0.1.0"
+description = "EnterpriseMind API, agent workflow and ingestion workers"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.2",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "ASYNC", "RUF"]
+
+[tool.mypy]
+files = ["app", "tests"]
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+
+# "strict = true" in an override is applied to every module, so the strict checks are listed one by one.
+[[tool.mypy.overrides]]
+module = ["app.auth.*", "app.retrieval.*"]
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_return_any = true
+implicit_reexport = false
+strict_equality = true
+extra_checks = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

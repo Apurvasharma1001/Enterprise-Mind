@@ -1,0 +1,224 @@
+# CLAUDE.md
+
+Instructions for Claude Code when working in the EnterpriseMind repository. Read this before writing any code. The full requirements are in `docs/SRS.md`; the decisions behind them are in its Section 11. If a request conflicts with a decision there, say so before coding.
+
+## Project in one paragraph
+
+EnterpriseMind is an Organizational Digital Twin built from GitHub. Users sit in a hierarchy (Org Manager → Department → Supervisor → Team → Member). Members link public GitHub repositories to their projects. Workers ingest those repositories through Kafka into PostgreSQL (facts), Neo4j (relationships) and Qdrant (dense + BM25 chunks). A LangGraph agent workflow answers questions with cited evidence, filtered by the user's access scope before retrieval. The language model is a fine-tuned Qwen3-4B served locally by Ollama. This is a B.Tech final-year project written by one developer, Apurva, who must be able to explain every line during evaluation.
+
+## Hard rules
+
+1. **No hosted LLM APIs.** Never add `openai`, `anthropic`, `google-generativeai`, `cohere`, `mistralai` or similar SDKs, and never call a hosted model endpoint. All models run locally: Ollama for the LLM, the `model_service` for embeddings and reranking.
+2. **Permission scope is mandatory.** Every function that reads knowledge (SQL repository, Cypher template, Qdrant search) takes an `AccessScope` argument and applies it inside the query. A function that reads knowledge without a scope is a bug. Never filter results after retrieval as the only protection.
+3. **The LLM never writes SQL or Cypher.** Retrieval tools are parameterized templates. The Planner chooses a template and fills parameters; code validates them.
+4. **GitHub access only through the REST API and git.** No HTML scraping. Respect `x-ratelimit-remaining`. Public repositories only.
+5. **Fit the hardware.** 8 GB VRAM, 16 GB RAM. Do not add services or models without checking the budget in SRS Appendix B. Do not raise the Ollama context above 8,192 without asking.
+6. **No fabricated numbers.** Never hard-code metrics, fake progress percentages or sample evaluation results. Completion is always shown as an estimate with its signals.
+7. **Windows host.** The machine runs Windows. Code must work in Docker Desktop (WSL2 backend) and inside WSL2 Ubuntu. Do not assume native Linux services, a Linux GPU driver, or that Kafka or vLLM can run on Windows directly.
+8. **Terminology.** Use "Knowledge Maintenance Agent", "knowledge concentration risk", "contributors with strong evidence of relevant technical experience", "permission-aware retrieval". Never use "surveillance", "employee digital twin", "Learning Agent", "the expert" or "employee knowledge risk" in code, UI text or docs.
+
+## Development environment (Windows)
+
+- The repository lives in the WSL2 file system at `~/enterprisemind`, never under `/mnt/c`. Run all commands from a WSL2 shell unless a step says PowerShell.
+- Data services (PostgreSQL, Neo4j, Qdrant, Redis, Kafka) and the model service run in Docker Desktop. Use named volumes, not bind mounts to Windows paths.
+- Ollama runs as the native Windows app. From containers use `http://host.docker.internal:11434`; from WSL2 use the URL in `OLLAMA_BASE_URL` (set in `.env`). Never hard-code `localhost` for Ollama.
+- Kafka has two listeners: `kafka:9092` for containers and `localhost:9094` for code running in WSL2. Read the bootstrap address from config.
+- The model service container requests the GPU with `deploy.resources.reservations.devices` (driver `nvidia`). PyTorch must be a CUDA 12.8+ build for the Blackwell GPU.
+- Fine-tuning code in `training/` runs in a WSL2 virtual environment with Docker Desktop and Ollama stopped. Never start training from a script that also starts services.
+- WSL2 is capped at 8 GB in `.wslconfig`; every service in `docker-compose.yml` has a `mem_limit`. Keep new services within the budget in SRS Appendix B.
+- Use `pathlib` for paths and keep Unix line endings (`.gitattributes`: `* text=auto eol=lf`). Shell scripts are bash and run inside WSL2.
+
+## Repository layout
+
+```
+enterprisemind/
+  README.md
+  CLAUDE.md
+  .gitattributes
+  docker-compose.yml
+  .env.example
+  .github/
+    workflows/                  CI: lint, type check and tests
+  docs/
+    SRS.md
+    diagrams/
+  backend/
+    pyproject.toml
+    alembic/                    database migrations
+    app/
+      main.py                   FastAPI app factory and router registration
+      config.py                 settings from environment (pydantic-settings)
+      api/                      HTTP routes, one file per resource
+        auth.py  users.py  hierarchy.py  projects.py  repositories.py
+        ask.py  graph.py  webhooks.py  sync_events.py  health.py
+      auth/
+        passwords.py            Argon2id hashing
+        tokens.py               JWT create/verify
+        access_scope.py         AccessScope and the Access Guard
+        dependencies.py         FastAPI dependencies (current_user, scope)
+      db/
+        session.py
+        models/                 SQLAlchemy models, one file per aggregate
+        repositories/           query functions, all scope-aware
+      github/
+        client.py               REST client with rate-limit handling
+        cloner.py               blobless clone, fetch, diff
+        webhook_signature.py
+      analysis/                 Repository Analysis Agent
+        file_inventory.py
+        manifests/              one parser per manifest type
+        dataset_detector.py
+        contributors.py
+        completion_signals.py
+        chunker.py
+      knowledge/                Knowledge Maintenance Agent
+        postgres_writer.py
+        graph_writer.py
+        vector_writer.py
+      retrieval/
+        vector_search.py        Qdrant hybrid query (dense + BM25, RRF)
+        sql_templates.py
+        cypher_templates.py
+        reranker_client.py
+        evidence_pack.py
+      agents/
+        state.py                workflow state (TypedDict / dataclass)
+        planner.py
+        structured_data.py
+        research.py
+        knowledge_graph.py
+        memory.py
+        reasoning.py
+        verification.py
+        workflow.py             LangGraph graph wiring
+      llm/
+        ollama_client.py
+        prompts/                prompt templates as .txt or .jinja files
+      events/
+        topics.py               topic names and event schemas
+        producer.py
+      workers/
+        sync_worker.py
+        analysis_worker.py
+        index_worker.py
+    tests/
+      unit/
+      integration/
+  model_service/                embeddings + reranker (FastAPI, PyTorch)
+  frontend/                     Next.js App Router, TypeScript
+    app/
+    components/
+    lib/api/                    typed API client
+  training/
+    data_generation/            T1-T4 generators and filters
+    configs/
+    train_qlora.py
+    export_gguf.py
+    Modelfile
+  evaluation/
+    benchmark/                  questions.jsonl with gold answers
+    run_benchmark.py
+    run_leakage_tests.py
+    run_ablation.py
+  scripts/
+    seed_hierarchy.py
+    seed_demo_repos.py
+```
+
+Put new code where it belongs in this layout. Ask before adding a new top-level folder.
+
+## Tech stack and versions
+
+- Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, LangGraph, aiokafka, neo4j driver, qdrant-client, redis-py, httpx.
+- PostgreSQL 16, Neo4j 5 Community, Qdrant, Redis 7, Apache Kafka in KRaft mode (single broker).
+- Ollama as the native Windows app, model `enterprisemind:4b` (base `qwen3:4b-instruct-2507-q4_K_M` until the fine-tune is ready).
+- Model service: sentence-transformers / FlagEmbedding with `BAAI/bge-base-en-v1.5` and `BAAI/bge-reranker-base`.
+- Frontend: Next.js (App Router), TypeScript strict, Tailwind CSS, Cytoscape.js for the graph.
+- Training: Unsloth, TRL, PEFT, bitsandbytes; CUDA 12.8+ (Blackwell).
+- Tooling: `uv` for Python dependencies, `ruff` for lint and format, `mypy` (strict on `app/auth`, `app/retrieval`), `pytest`; `eslint` and `prettier` for the frontend.
+
+Ask before adding any dependency not listed here. Prefer the standard library.
+
+## Commands
+
+All commands run in a WSL2 shell inside `~/enterprisemind`, except the Ollama ones, which run in PowerShell.
+
+```
+docker compose up -d                         start data services and model service
+cd backend && uv run uvicorn app.main:app --reload
+cd backend && uv run alembic upgrade head
+cd backend && uv run pytest
+cd backend && uv run ruff check . && uv run ruff format .
+cd backend && uv run mypy
+cd frontend && npm run dev
+cd frontend && npm run lint
+uv run python scripts/seed_hierarchy.py data/seed/hierarchy.yaml
+ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
+nvidia-smi                                   check the GPU is visible in WSL2
+```
+
+Update this section when commands change.
+
+## Coding conventions
+
+The code is read by examiners who will ask Apurva to explain it. Write it the way a careful, experienced developer would write it by hand: plain, consistent, and no more than the task needs.
+
+### General
+
+- Small modules with one clear job. Aim for files under about 250 lines and functions under about 40 lines. Split when a function needs a comment to explain its sections.
+- Names say what things are: `repository_id`, `access_scope`, `detect_datasets`, `build_evidence_pack`. No abbreviations beyond common ones (`id`, `url`, `db`). No generic names such as `data`, `info`, `helper`, `utils`, `manager`, `handle_stuff`.
+- One way of doing each thing across the codebase. Match existing patterns before introducing a new one.
+- Write the simplest code that meets the requirement. No speculative options, plugin systems, abstract base classes with one implementation, or configuration nobody asked for.
+- Delete dead code; do not comment it out.
+
+### Comments and docstrings
+
+- Comment only to explain *why*: a non-obvious decision, a GitHub API quirk, a permission rule, a workaround with a link. Do not narrate what the next line does.
+- Docstrings on public functions in `retrieval`, `agents`, `auth` and `analysis`, one or two sentences. No docstrings that repeat the function name or list every parameter type already in the signature.
+- No banner comments, ASCII art, section dividers (`# ====`), emoji, or decorative headers in code, logs or commit messages.
+- No "TODO" without a reason and an issue reference. No placeholder text such as "Implementation goes here".
+- Do not leave notes addressed to a reader ("Note: this function...", "Here we...", "Let's...").
+
+### Python
+
+- Type hints everywhere; `from __future__ import annotations` not needed on 3.11.
+- Pydantic models for API input/output and event payloads; SQLAlchemy models for tables; plain dataclasses for internal values.
+- `async` for I/O paths (API, workers, clients). Keep CPU-heavy parsing synchronous and simple.
+- Errors: raise specific exceptions (`RepositoryNotFound`, `ScopeRequired`, `RateLimitExhausted`) defined near where they belong. Catch only what you can handle. No bare `except`, no `except Exception: pass`.
+- Logging with the standard `logging` module, one logger per module (`logger = logging.getLogger(__name__)`), short factual messages with ids: `logger.info("synced repository %s at %s", repository_id, head_sha)`. No `print` outside scripts.
+- Configuration only through `app/config.py`. No magic numbers in logic; name them as module-level constants.
+- Imports: standard library, third party, local, separated by blank lines (ruff handles order).
+
+### TypeScript / React
+
+- Function components, typed props, no `any`.
+- Data fetching through `lib/api/` only; components never call `fetch` directly.
+- One component per file, file name matches component name (`ProjectCard.tsx`).
+- UI text is plain and specific ("Last synced 5 minutes ago", "Not in your access scope"). No exclamation marks, no emoji.
+
+### SQL, Cypher and prompts
+
+- SQL and Cypher templates live in `sql_templates.py` and `cypher_templates.py` as named constants with bound parameters. Every template that returns knowledge includes the scope parameter (`:team_ids` / `$team_ids`).
+- Prompts live in `app/llm/prompts/` as files, not inline strings. Keep them short and specific.
+
+### Tests
+
+- Every retrieval function has a test that proves it returns nothing out of scope, including a supervisor with two teams seeing both and nothing else.
+- Every manifest parser and the dataset detector have tests with small fixture files in `tests/fixtures/`.
+- Test names describe behaviour: `test_member_cannot_see_other_team_project`.
+- No tests that only assert a mock was called.
+
+## Git and commits
+
+- Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `build:`, with an optional scope, for example `feat(analysis): detect datasets from pandas loaders`.
+- Subject in the imperative, lower case after the type, no trailing period, under 72 characters. Body only when the reason is not obvious.
+- One logical change per commit. Do not mix formatting changes with behaviour changes.
+- Work on a branch per feature (`feat/dataset-detector`). Never commit secrets; `.env` is git-ignored and `.env.example` lists every variable.
+
+## How to work with Apurva
+
+- Before a multi-file change, describe the plan in a few lines and wait for a go-ahead.
+- Work in small steps that can be run and reviewed. After each step, say what to run to check it.
+- Explain non-obvious code in the chat, not in comments, so Apurva can learn it and explain it in the viva.
+- If a requirement is unclear, ask one specific question instead of guessing.
+- When the hardware budget, rate limits or a decision in the SRS would be affected, say so before coding.

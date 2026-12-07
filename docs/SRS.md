@@ -1,0 +1,758 @@
+# Software Requirements Specification
+
+**EnterpriseMind: An Agentic AI Digital Twin for Organizational Intelligence**
+
+| Field | Value |
+|---|---|
+| Document | Software Requirements Specification (structure follows IEEE 830 / ISO/IEC/IEEE 29148) |
+| Version | 1.2 (D-09, D-15, D-17 and D-18 accepted) |
+| Date | 2026-12-08 |
+| Author | Apurva (B.Tech final-year major project, solo developer) |
+| Status | Draft for Phase 1 review |
+
+Status labels used throughout: **[P1]** built and demonstrated in Phase 1, **[P2]** built in Phase 2 (final submission), **[Future]** designed for but not promised.
+
+---
+
+## Table of contents
+
+1. Introduction
+2. Overall description
+3. System architecture
+4. Specific requirements (functional)
+5. Non-functional requirements
+6. Data requirements
+7. Model and fine-tuning requirements
+8. External interface requirements
+9. Evaluation and acceptance
+10. Phase plan
+11. Decisions log
+12. Appendix A: Demo question catalogue
+13. Appendix B: Hardware budget
+14. Appendix C: Traceability matrix
+
+---
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+This document specifies the requirements for EnterpriseMind, an event-driven Organizational Digital Twin of an organization's technical and project ecosystem. It is written for the project guide, the evaluation panel, and the developer. It records what the system must do, the constraints it must respect, and every design decision taken so far (Section 11).
+
+### 1.2 Scope
+
+EnterpriseMind models an organization as a hierarchy of people (Org Manager, Department, Supervisor, Team, Member) and the projects they work on. Members link the public GitHub repositories of their projects to their profile. The system ingests those repositories through the GitHub REST API and `git`, extracts structured facts, relationships and semantic content, and stores them in PostgreSQL, Neo4j and Qdrant. Users then ask questions in natural language and receive evidence-grounded answers, restricted to what their position in the hierarchy allows them to see.
+
+The language model runs locally. It is an open-source pretrained model fine-tuned for this system's tasks. No hosted LLM API is used anywhere.
+
+**In scope (this version):** GitHub as the only source, public repositories only, the five-level hierarchy, permission-aware retrieval, Hybrid Graph RAG, a multi-agent query pipeline, event-driven re-sync on push, a fine-tuned local model, and a web UI.
+
+**Out of scope (this version):** Jira, Slack/Teams, Confluence/Notion, meeting transcripts, private repositories, and any monitoring of individuals' devices or behaviour. These remain in the long-term vision of the original brief and are listed as [Future].
+
+### 1.3 Definitions and terminology
+
+| Term | Meaning in this document |
+|---|---|
+| Organizational Digital Twin | A digital representation of an organization's technical, project, knowledge and dependency ecosystem. It is not a twin of employees. |
+| Hybrid Graph RAG | Retrieval that combines semantic (dense vector), lexical (BM25), structured (SQL) and graph (Cypher) retrieval, followed by fusion, reranking and grounded generation. |
+| Permission-aware retrieval | Every retrieval query is restricted to the requesting user's access scope before it runs, so out-of-scope data never reaches the model. |
+| Access scope | The set of teams whose data a user may see, derived from their hierarchy position. |
+| Knowledge Maintenance Agent | The component that applies repository changes to the knowledge stores. It updates stores; it does not retrain the model. |
+| Knowledge concentration risk | A repository or technology where the evidence of experience is held by very few contributors. |
+| Contributors with strong evidence of relevant technical experience | The phrase used instead of "the expert" when experience is inferred from commits, files and manifests. |
+| Evidence | A citable unit: a file path and line range, a commit, an issue/PR, a manifest entry, or a database fact. |
+| Teacher model | A larger local model used offline only to help generate synthetic training data. |
+| QLoRA | Fine-tuning low-rank adapters on top of a 4-bit quantized base model. |
+
+Terms avoided by design: "employee surveillance", "employee digital twin", "the expert" (for inferred experience), "employee knowledge risk", "Learning Agent".
+
+### 1.4 References
+
+1. Original project brief, `description-full.md` (project files).
+2. GitHub Docs, *Rate limits for the REST API* (5,000 requests/hour per authenticated user or app installation; 900 points/minute secondary limit; 100 concurrent requests).
+3. Unsloth Docs, *Unsloth requirements* (QLoRA minimum VRAM: 3B about 3.5 GB, 7B about 5 GB, 8B about 6 GB; Blackwell/RTX 50 needs CUDA 12.8+).
+4. Unsloth Docs, *Qwen3.5 fine-tuning* (QLoRA not recommended for Qwen3.5; bf16 LoRA for 4B needs about 10 GB).
+5. Qwen model cards: Qwen3-4B-Instruct-2507, Qwen2.5-7B-Instruct.
+6. BAAI model cards: bge-base-en-v1.5, bge-reranker-base.
+7. IEEE Std 830-1998 and ISO/IEC/IEEE 29148:2018.
+
+### 1.5 Document overview
+
+Section 2 describes the product and its users. Section 3 gives the architecture and agent design. Sections 4 to 8 list requirements with IDs. Section 9 defines how the system will be evaluated. Section 10 is the phase plan, including the recommended Phase 1 scope. Section 11 is the decisions log.
+
+---
+
+## 2. Overall description
+
+### 2.1 Product perspective
+
+EnterpriseMind is a self-hosted web application. In development and for the demo it runs on one laptop (RTX 5070 Laptop GPU, 8 GB VRAM, 16 GB RAM) using Docker Compose for the data services and Ollama on the host for the language model. The design keeps the server/browser split from the original brief, so it can later move to a dedicated server without code changes.
+
+### 2.2 Product functions (summary)
+
+1. Manage the organization hierarchy and user accounts.
+2. Let members maintain a profile and link GitHub repositories to projects.
+3. Ingest repositories: metadata, file tree, code, README/docs, manifests, datasets, commits, issues, pull requests and releases.
+4. Re-sync automatically on push and on demand through a Resync button.
+5. Build and maintain the organizational knowledge graph, the structured catalogue and the semantic index.
+6. Answer natural-language questions with cited evidence, restricted to the user's access scope.
+7. Show project pages, the hierarchy, a scoped knowledge graph view and the agent execution trace.
+8. [P2] Report knowledge health: documentation gaps, single-contributor repositories (knowledge concentration risk), stale projects.
+
+### 2.3 User classes
+
+| Role | Description | Access scope |
+|---|---|---|
+| Org Manager | Head of the organization. Manages departments and global settings. | All teams in the organization. |
+| Department Head | Represents a department (the "Department" level of the hierarchy). | All teams in their department. |
+| Supervisor | Supervises one or more teams inside a department. | All teams under them, and only those. |
+| Member | Belongs to exactly one team. Links repositories, asks questions. | Their own team. |
+| System Admin | Technical operator (can be the Org Manager in the demo). | Configuration only; no extra data access. |
+
+### 2.4 Operating environment
+
+- Host OS: Windows (confirmed). Data services run in Docker Desktop on the WSL2 backend; Python tooling for the model service and fine-tuning runs inside a WSL2 Ubuntu 24.04 distribution; Ollama runs as the native Windows app. Layout in Section 3.6.
+- GPU: NVIDIA RTX 5070 Laptop, 8 GB GDDR7, Blackwell. Requires a recent driver and CUDA 12.8 or newer for PyTorch/Unsloth.
+- RAM: 16 GB system memory shared by Windows, Docker Desktop (WSL2), Ollama, the model service and the browser.
+- Clients: any modern browser.
+
+### 2.5 Design and implementation constraints
+
+| ID | Constraint |
+|---|---|
+| C-1 | No hosted LLM APIs or API keys for language models (faculty rule). All models run locally from open weights. |
+| C-2 | A fine-tuned model is mandatory. |
+| C-3 | 8 GB VRAM and 16 GB RAM on a single laptop. |
+| C-4 | GitHub REST API budget of 5,000 requests per hour per token. |
+| C-5 | Public repositories only in this version. No HTML scraping of github.com. |
+| C-6 | Solo developer. |
+| C-7 | Code must be clean, well structured and explainable line by line by the developer during evaluation. |
+| C-8 | The development and demo machine runs Windows. Every component must run either natively on Windows or inside WSL2/Docker Desktop. |
+
+### 2.6 Assumptions and dependencies
+
+- Members link repositories they have the right to share with the organization. Public repositories are already public on GitHub, but the organizational metadata (who works on what, project status, team structure) is private to the organization and is what access control protects.
+- A GitHub personal access token (classic or fine-grained, read-only public access) is available to the server. This is a GitHub token, not an LLM key, and is allowed.
+- Webhooks need a publicly reachable URL. On a laptop this is provided by a tunnel (for example cloudflared or smee.io) during the demo.
+- Webhooks can only be created on repositories or organizations where the installer has admin rights. Repositories without a webhook fall back to scheduled polling plus the Resync button (D-07).
+
+---
+
+## 3. System architecture
+
+### 3.1 High-level view
+
+```
+ Browser (Next.js)
+     |  HTTPS + JWT
+     v
+ FastAPI backend --------------------------------------------+
+   |-- Auth + Access Guard (computes access scope)            |
+   |-- REST API: hierarchy, profiles, projects, repos, ask    |
+   |-- Agent workflow (LangGraph)                             |
+   |-- Webhook receiver  -----> Kafka (events) <---- Resync   |
+   |                              |                           |
+   |              +---------------+---------------+           |
+   |              v               v               v           |
+   |        sync-worker     analysis-worker   index-worker    |
+   |        (git, REST)     (manifests,       (Qdrant,        |
+   |                         datasets, files)  Neo4j, PG)     |
+   |                                                          |
+   |   PostgreSQL     Neo4j        Qdrant         Redis       |
+   |   (facts)        (graph)      (dense+BM25)   (cache,     |
+   |                                               sessions,  |
+   |                                               rate limit)|
+   +---------------------------------------------------------+
+            |                                  |
+            v                                  v
+   Ollama (host GPU): fine-tuned        Model service (GPU/CPU):
+   EnterpriseMind model (Qwen3-4B)      bge-base embeddings,
+                                        bge-reranker-base
+```
+
+### 3.2 Knowledge stores
+
+| Store | Holds | Why this store |
+|---|---|---|
+| PostgreSQL | Organization, users, hierarchy, projects, repositories, files, technologies, dependencies, datasets, contributors, commits summary, issues/PRs, sync jobs, chat history, audit log. | Exact facts, counts, joins, transactions. |
+| Neo4j (Community) | Relationships: people, teams, projects, repositories, files, technologies, libraries, datasets, contributions. | Multi-hop questions ("which teams share a library with project X"), expertise paths, dependency impact. |
+| Qdrant | Chunks of code, README, docs, issues and PR text with dense vectors (bge-base, 768-d) and sparse BM25 vectors, plus a scope payload. | Semantic and keyword search with payload filtering in one query. |
+| Redis | Sessions, short-term conversation memory, query cache, rate limits for Resync and the API, pub/sub for live sync status. | Speed and temporary state only. |
+
+### 3.3 Event-driven ingestion (Kafka)
+
+Kafka runs as a single broker in KRaft mode (no ZooKeeper).
+
+| Topic | Producer | Consumer | Payload (key fields) |
+|---|---|---|---|
+| `github.push.received` | Webhook receiver | sync-worker | repo_id, before_sha, after_sha, delivery_id |
+| `repo.sync.requested` | Resync button, profile link added, scheduler | sync-worker | repo_id, reason, requested_by |
+| `repo.snapshot.ready` | sync-worker | analysis-worker | repo_id, head_sha, changed_paths, deleted_paths |
+| `repo.analysis.ready` | analysis-worker | index-worker | repo_id, head_sha, extracted facts reference |
+| `knowledge.updated` | index-worker | API (notifies UI via Redis pub/sub), insight-worker [P2] | repo_id, head_sha, counts |
+| `*.dlq` | any worker on repeated failure | developer / admin screen | original event, error |
+
+Rules: every event carries an idempotency key `(repo_id, head_sha)`; a worker that sees an already-processed key skips it. Incremental sync processes only changed and deleted paths; a full rebuild happens on first link or when the chunking version changes.
+
+### 3.4 Agent design
+
+The agent roster from the original brief is kept and adjusted for accuracy on a small local model (see D-15 and D-16). The principle: **the language model plans and writes; deterministic tools fetch facts.** The model never writes raw SQL or Cypher.
+
+**Query-time agents (LangGraph workflow):**
+
+| # | Agent | Uses LLM | Responsibility | Status |
+|---|---|---|---|---|
+| 0 | Access Guard | No | Resolves the user's access scope (team IDs) from the JWT and hierarchy. Attaches it to the workflow state. Every tool refuses to run without it. | [P1] |
+| 1 | Planner Agent | Yes (fine-tuned) | Classifies intent, extracts entities (project, repo, person, technology, time range), chooses tools, outputs a JSON plan. | [P1] |
+| 2 | Structured Data Agent (new) | No | Runs parameterized SQL templates for facts: status, members, counts, dates, declared progress. | [P1] |
+| 3 | Research Agent | No | Hybrid search in Qdrant (dense + BM25, fused with reciprocal rank fusion), then cross-encoder reranking. | [P1] |
+| 4 | Knowledge Graph Agent | No | Runs parameterized Cypher templates: members, contributions, shared libraries, dependency and expertise paths. | [P1] |
+| 5 | Memory Agent | Yes (light) | Keeps conversation context in Redis, resolves follow-ups ("what about its datasets?"), stores session summaries. | [P1] basic, [P2] summaries |
+| 6 | Reasoning Agent | Yes (fine-tuned) | Writes the answer from the evidence pack only, with inline citations [E1], [E2]. Says clearly when evidence is missing. | [P1] |
+| 7 | Verification Agent (promoted to core) | Partly | Checks each citation exists in the evidence pack, numbers match the structured facts, and no entity outside scope appears. Asks the Reasoning Agent to revise once if a check fails. Absorbs the former Citation Agent. | [P2] (simple citation check in [P1]) |
+
+**Ingestion-time agents (Kafka consumers):**
+
+| Agent | Uses LLM | Responsibility | Status |
+|---|---|---|---|
+| Repository Analysis Agent (new) | Yes, for summaries only | Parses manifests, detects technologies and datasets, builds the file inventory, writes a short repository summary and an evidence-based status/completion profile. | [P1] rule-based, [P2] LLM summary |
+| Knowledge Maintenance Agent (kept) | No | Applies changes to PostgreSQL, Neo4j and Qdrant: upserts changed files, deletes chunks of removed files, recomputes contribution edges. | [P1] |
+| Insight Agent (renamed from Recommendation and Monitoring agents) | Optional | Computes knowledge health: documentation gaps, single-contributor repositories, stale projects, shared-dependency hotspots. | [P2] |
+
+**Query workflow:**
+
+```
+User question
+  -> Access Guard (scope)
+  -> Memory Agent (resolve follow-up, add context)
+  -> Planner Agent (intent + entities + tool plan)
+  -> [Structured Data | Research | Knowledge Graph] in parallel, all scope-filtered
+  -> Evidence pack (deduplicated, reranked, numbered E1..En, token-budgeted)
+  -> Reasoning Agent (grounded answer with citations)
+  -> Verification Agent (check, revise once if needed)
+  -> Answer + citations + agent trace -> UI
+```
+
+### 3.5 Permission model
+
+- Each user has a role and a position: `team_id` for members, `supervised_team_ids` for supervisors, `department_id` for department heads, `org_id` for the org manager.
+- The Access Guard turns this into `scope.team_ids`.
+- Every indexed item carries `team_ids` (the teams whose projects link the repository; a repository linked by two teams carries both) plus `department_ids` and `org_id`.
+- PostgreSQL queries join through `project_repositories -> projects -> teams` and filter by `team_id = ANY(:team_ids)`.
+- Qdrant queries always include a payload filter `team_ids` matches any of `scope.team_ids`.
+- Cypher templates always include `WHERE t.id IN $team_ids` on the team node reached from the project.
+- A question about something outside scope gets a neutral reply ("I can't find that within your access scope") that does not confirm the item exists.
+- Every question, its scope and the item IDs returned are written to an audit log so leakage can be tested.
+
+### 3.6 Deployment on Windows
+
+| Component | Where it runs | Notes |
+|---|---|---|
+| PostgreSQL, Neo4j, Qdrant, Redis, Kafka | Docker Desktop (WSL2 backend) | Named Docker volumes, not bind mounts on `C:`, for disk speed. Kafka runs only in a container: Apache Kafka does not support Windows as a native platform. Kafka advertises two listeners: one for containers (`kafka:9092`) and one for the host (`localhost:9094`). |
+| Backend API and workers | Docker Desktop, or a WSL2 virtual environment during development | Reach Ollama at `http://host.docker.internal:11434`. Git clones are stored in a Docker volume. |
+| Model service (embeddings, reranker) | Docker Desktop with GPU access (NVIDIA through WSL2) | Needs a PyTorch build for CUDA 12.8+ (Blackwell). The Windows NVIDIA driver provides CUDA inside WSL2; no Linux GPU driver is installed. |
+| Ollama (LLM) | Native Windows app | Uses the GPU directly. Its RAM sits outside the WSL2 memory cap. vLLM is not used because it has no native Windows support. |
+| Fine-tuning (Unsloth) | WSL2 Ubuntu 24.04 with Python venv and CUDA 12.8+ toolkit | WSL2 is the most reliable path for Unsloth and bitsandbytes on Windows. Docker Desktop and Ollama are stopped during training. |
+| Frontend (Next.js) | WSL2 during development, Docker for the demo | Source code lives in the WSL2 file system (`~/enterprisemind`), not under `/mnt/c`, so hot reload and git stay fast. |
+| Webhook tunnel | cloudflared (Windows or container) | Exposes only `/api/webhooks/github`. |
+
+Memory: `%UserProfile%\.wslconfig` caps WSL2 (which hosts Docker Desktop) at 8 GB with 4 GB swap; each container has a memory limit in `docker-compose.yml`. The repository uses `.gitattributes` with `* text=auto eol=lf` so shell scripts and Dockerfiles keep Unix line endings.
+
+---
+
+## 4. Specific requirements (functional)
+
+Priority: **M** must, **S** should, **C** could.
+
+### 4.1 Accounts, hierarchy and profiles
+
+| ID | Requirement | Priority | Phase |
+|---|---|---|---|
+| FR-01 | The system shall authenticate users with email and password and issue a signed JWT access token (short-lived) and refresh token. | M | P1 |
+| FR-02 | The Org Manager shall create and edit departments, teams, supervisors and members, and assign each member to exactly one team. | M | P1 |
+| FR-03 | The system shall support bulk-loading the hierarchy from a seed file (CSV or YAML) for the demo. | M | P1 |
+| FR-04 | Each user shall have a profile linked to their hierarchy position, showing name, role, team, department and their projects. | M | P1 |
+| FR-05 | A member shall add a project to their team and link one or more GitHub repository URLs to it. | M | P1 |
+| FR-06 | On linking, the system shall validate the URL, confirm through the GitHub API that the repository exists and is public, and reject private or invalid repositories with a clear message. | M | P1 |
+| FR-07 | A member shall add other team members to a project as project members. | M | P1 |
+| FR-08 | A member may optionally store their GitHub username and commit emails on their profile so their contributions can be matched. | S | P1 |
+| FR-09 | Projects shall have a declared status (planned, in progress, completed, on hold) and an optional declared progress percentage, editable by project members and their supervisor. | M | P1 |
+
+### 4.2 Ingestion and synchronization
+
+| ID | Requirement | Priority | Phase |
+|---|---|---|---|
+| FR-10 | The system shall ingest a linked repository using the GitHub REST API (metadata, languages, contributors, issues, pull requests, releases, milestones) and `git clone --filter=blob:none` (files and history). It shall not scrape HTML. | M | P1 |
+| FR-11 | The system shall skip vendored and generated content (for example `node_modules`, `venv`, `dist`, `build`, minified files), binary files, and files over 1 MB, and shall cap repository size (default 300 MB). | M | P1 |
+| FR-12 | The system shall extract technologies from manifests (`requirements.txt`, `pyproject.toml`, `package.json`, `pom.xml`, `build.gradle`, `go.mod`, `Cargo.toml`, `Dockerfile`, `docker-compose.yml`) and from the GitHub languages API, recording the evidence file for each. | M | P1 |
+| FR-13 | The system shall detect datasets used by a repository from data files (`.csv`, `.parquet`, `.json` data folders, `.xlsx`), loader calls (for example `read_csv`, `load_dataset`, `torchvision.datasets`, `kaggle datasets download`), DVC and Git LFS pointers, and README mentions, recording path and line as evidence. | M | P1 |
+| FR-14 | The system shall build a file inventory (path, language, size, last commit, last author) and chunk source and documentation files for indexing. | M | P1 |
+| FR-15 | The system shall record contributions per person and repository (commit count, first and last commit date, files touched) and match commit identities to profiles where possible. | M | P1 |
+| FR-16 | The system shall receive GitHub `push` webhooks (from a GitHub App or an organization webhook), verify the `X-Hub-Signature-256` HMAC, and publish a sync event. | M | P1 |
+| FR-17 | The system shall offer a Resync button on project and repository pages. It shall be rate-limited to one request per repository per minute. | M | P1 |
+| FR-18 | For repositories without a webhook, the system shall poll on a schedule (default every 6 hours) using conditional requests (ETag) so unchanged repositories cost no primary rate-limit budget. | S | P1 |
+| FR-19 | Re-sync shall be incremental: only changed paths are re-chunked and re-embedded; chunks of deleted files are removed from Qdrant and Neo4j. | M | P1 |
+| FR-20 | The UI shall show sync status per repository (queued, syncing, indexed, failed, last synced commit and time) with live updates. | M | P1 |
+| FR-21 | The system shall respect GitHub rate limits by reading `x-ratelimit-remaining` and pausing workers before the budget runs out. | M | P1 |
+| FR-22 | The Repository Analysis Agent shall generate a short summary of each repository (purpose, main components, how to run) from README, manifests and file tree. | S | P2 |
+
+### 4.3 Question answering
+
+| ID | Requirement | Priority | Phase |
+|---|---|---|---|
+| FR-30 | Users shall ask questions in natural language in an Ask page and receive streamed answers. | M | P1 |
+| FR-31 | Every factual statement in an answer shall cite at least one evidence item, and each citation shall link to its source (GitHub file and line range, commit, issue/PR, or project page). | M | P1 |
+| FR-32 | The system shall answer project availability and status questions: active or archived, last push, last sync, open issues, latest release, declared status. | M | P1 |
+| FR-33 | The system shall answer completion questions with an evidence-based estimate that combines declared status/progress, closed vs open milestones and issues, README checklist items and releases. It shall show the signals used and never present the estimate as an exact measurement. | M | P1 |
+| FR-34 | The system shall answer which technologies, frameworks and libraries a project uses, with the manifest or file as evidence. | M | P1 |
+| FR-35 | The system shall list all members of a project: declared project members and matched GitHub contributors, marking which is which. | M | P1 |
+| FR-36 | The system shall answer which code files are used for a feature or purpose (for example "which files handle login"), and list files by language or folder. | M | P1 |
+| FR-37 | The system shall answer which datasets a project uses, with path or loader line as evidence. | M | P1 |
+| FR-38 | The system shall answer expertise questions as "contributors with strong evidence of relevant technical experience", ranked by evidence (commits touching relevant files, manifests, recency), showing the evidence. | M | P2 |
+| FR-39 | The system shall answer cross-project questions: which projects use a library or dataset, which teams share dependencies, which projects are similar to a description. | S | P2 |
+| FR-40 | The system shall answer change questions: what changed in a project since a date or the last sync, summarised from commits and PRs. | S | P2 |
+| FR-41 | The system shall answer documentation-gap questions: projects without README, setup steps, licence or tests. | S | P2 |
+| FR-42 | The system shall answer knowledge concentration risk questions: repositories or technologies where nearly all commits come from one contributor. | S | P2 |
+| FR-43 | The system shall support follow-up questions in the same conversation using the Memory Agent. | M | P1 |
+| FR-44 | When evidence is insufficient, the system shall say so and suggest what is missing (for example "no dependency manifest found"). | M | P1 |
+| FR-45 | Users shall rate answers (helpful / not helpful with optional comment); ratings are stored for evaluation. | S | P1 |
+| FR-46 | The UI shall show suggested questions based on the user's scope (their projects). | C | P2 |
+
+### 4.4 Access control
+
+| ID | Requirement | Priority | Phase |
+|---|---|---|---|
+| FR-50 | The Access Guard shall compute the user's scope before any retrieval: Org Manager = all teams; Department Head = teams in the department; Supervisor = every team they supervise (one or more), and no other team; Member = own team. | M | P1 |
+| FR-51 | Every retrieval tool (SQL, Cypher, Qdrant) shall require the scope as a parameter and refuse to run without it. | M | P1 |
+| FR-52 | Answers about out-of-scope items shall not reveal their existence, names, members or content. | M | P1 |
+| FR-53 | The system shall log every question with user, scope and returned item IDs to an audit table. | M | P1 |
+| FR-54 | Write operations (editing hierarchy, linking repositories, editing project status) shall be authorized by role: members edit their team's projects; supervisors their teams; department heads their department; Org Manager everything. | M | P1 |
+
+### 4.5 User interface
+
+| ID | Requirement | Priority | Phase |
+|---|---|---|---|
+| FR-60 | Dashboard: projects in scope with status, last sync, technologies, recent activity. | M | P1 |
+| FR-61 | Organization explorer: hierarchy tree limited to the user's scope. | M | P1 |
+| FR-62 | Project page: members, repositories, technologies, datasets, file tree, status and completion card with evidence, Resync button. | M | P1 |
+| FR-63 | Ask page: chat, streamed answers, clickable citations, evidence side panel. | M | P1 |
+| FR-64 | Agent execution view: per answer, the steps taken (planner output, tools called, items retrieved, verification result, timings). | M | P1 |
+| FR-65 | Knowledge graph view: interactive, scope-filtered graph around a selected project, person or technology. | S | P1 |
+| FR-66 | Knowledge health page: documentation gaps, knowledge concentration risk, stale projects. | S | P2 |
+| FR-67 | Admin page: users and hierarchy management, sync job monitor, dead-letter events. | M | P1 basic |
+
+---
+
+## 5. Non-functional requirements
+
+| ID | Category | Requirement | Target |
+|---|---|---|---|
+| NFR-01 | Security | Zero unauthorized items in retrieved context in the leakage test suite (Section 9.3). | 0 leaks |
+| NFR-02 | Security | Passwords hashed with Argon2id; JWT signed (HS256 in P1, RS256 if Keycloak is added); webhook HMAC verified. | Always |
+| NFR-03 | Privacy | Only professional repository data is processed. No device, keystroke, browsing or private-file data. | Always |
+| NFR-04 | Performance | Median answer latency for single-project questions on the demo laptop. | ≤ 8 s to full answer, first token ≤ 3 s |
+| NFR-05 | Performance | Structured questions served from cache on repeat. | ≤ 300 ms |
+| NFR-06 | Freshness | Time from push to updated answers for a small change (≤ 20 files), with webhook. | ≤ 2 min |
+| NFR-07 | Capacity | Final demo dataset: 100 users, 150 repositories (D-18). | Supported |
+| NFR-08 | Resource | Total VRAM at query time within 8 GB with headroom. | ≤ 7 GB |
+| NFR-09 | Resource | Docker services within a fixed memory budget (Appendix B). | ≤ 6 GB |
+| NFR-10 | Reliability | Workers are idempotent and retry with backoff; failed events go to a dead-letter topic. | Always |
+| NFR-11 | Maintainability | Code follows the conventions in `CLAUDE.md`: typed Python, small modules, tests for retrieval and permissions, linting in CI. | Always |
+| NFR-12 | Explainability | Every answer exposes its evidence and agent trace. | Always |
+| NFR-13 | Portability | Whole stack starts with `docker compose up` plus Ollama on the host. | Always |
+| NFR-14 | Honesty | No fabricated numbers in answers or in the report; completion is always labelled as an estimate. | Always |
+
+---
+
+## 6. Data requirements
+
+### 6.1 PostgreSQL schema (main tables)
+
+| Table | Key columns |
+|---|---|
+| `organizations` | id, name |
+| `departments` | id, org_id, name, head_user_id |
+| `teams` | id, department_id, name |
+| `team_supervisors` | team_id, user_id |
+| `users` | id, email, password_hash, full_name, role, team_id (nullable), department_id (nullable), github_username, is_active |
+| `user_commit_identities` | user_id, email |
+| `projects` | id, team_id, name, description, declared_status, declared_progress, created_by |
+| `project_members` | project_id, user_id, project_role |
+| `repositories` | id, owner, name, url, default_branch, is_archived, pushed_at, stars, license, size_kb, last_synced_sha, sync_status, etag |
+| `project_repositories` | project_id, repository_id |
+| `repo_files` | id, repository_id, path, language, size_bytes, last_commit_sha, last_author_email, is_indexed |
+| `technologies` | id, name, category (language, framework, library, tool, database) |
+| `repo_technologies` | repository_id, technology_id, version, source (manifest, languages_api, import), evidence_path |
+| `datasets` | id, name, kind (local_file, hub, kaggle, url) |
+| `repo_datasets` | repository_id, dataset_id, evidence_path, evidence_line, detection_rule |
+| `contributors` | id, repository_id, git_name, git_email, github_login, user_id (nullable), commit_count, first_commit_at, last_commit_at |
+| `issues` | id, repository_id, number, is_pull_request, title, state, created_at, closed_at, milestone |
+| `releases` | id, repository_id, tag, published_at |
+| `sync_jobs` | id, repository_id, reason, status, started_at, finished_at, head_sha, error |
+| `chat_sessions`, `chat_messages` | conversation history |
+| `answer_citations` | message_id, evidence_type, evidence_ref |
+| `answer_feedback` | message_id, rating, comment |
+| `audit_log` | id, user_id, question, scope_team_ids, returned_item_ids, created_at |
+
+### 6.2 Knowledge graph (Neo4j)
+
+**Nodes:** `Department`, `Team`, `Person`, `Project`, `Repository`, `File`, `Technology`, `Library`, `Dataset`.
+
+**Relationships:**
+
+```
+(Person)-[:MEMBER_OF]->(Team)-[:PART_OF]->(Department)
+(Person)-[:SUPERVISES]->(Team)
+(Person)-[:HEADS]->(Department)
+(Team)-[:OWNS]->(Project)
+(Person)-[:WORKS_ON {role}]->(Project)
+(Project)-[:HAS_REPOSITORY]->(Repository)
+(Repository)-[:CONTAINS]->(File)
+(Repository)-[:USES]->(Technology)
+(Repository)-[:DEPENDS_ON {version, evidence}]->(Library)
+(File)-[:IMPORTS]->(Library)
+(Repository|File)-[:USES_DATASET {evidence}]->(Dataset)
+(Person)-[:CONTRIBUTED_TO {commits, first_at, last_at}]->(Repository)
+(Person)-[:MODIFIED {times, last_at}]->(File)
+```
+
+Commits are aggregated into `CONTRIBUTED_TO` and `MODIFIED` edges rather than stored as nodes, to keep the graph small.
+
+### 6.3 Qdrant collection `chunks`
+
+- Dense vector: bge-base-en-v1.5, 768 dimensions, cosine, int8 scalar quantization.
+- Sparse vector: BM25 (IDF modifier on the collection).
+- Payload: `repo_id`, `project_ids`, `team_ids`, `department_ids`, `org_id`, `path`, `language`, `start_line`, `end_line`, `kind` (code, readme, doc, issue, pr, release), `commit_sha`, `chunk_version`.
+- Payload indexes on `team_ids`, `repo_id`, `kind`, `language`.
+- Code chunks: about 60 lines with 10-line overlap, split on function/class boundaries for Python, JavaScript/TypeScript and Java where possible. Each chunk is prefixed with a header (repository, path, symbol names) before embedding.
+
+### 6.4 Demo data
+
+- A GitHub organization created for the demo (working name "technova-demo") with seeded repositories that the developer controls, including the Payment Service MongoDB-to-PostgreSQL story from the original brief told through commits, an ADR file, issues and a PR. Organization webhooks work here.
+- Curated public open-source repositories (small to medium, mixed languages, some with datasets) linked by synthetic members for variety. These use polling and Resync.
+- Synthetic users with fictional names; commit identities of seeded repositories match their profiles.
+
+---
+
+## 7. Model and fine-tuning requirements
+
+### 7.1 Model stack
+
+| Component | Model | Runtime | Precision | Approx. VRAM |
+|---|---|---|---|---|
+| Generator (Planner, Reasoning, Verification, Memory) | Qwen3-4B-Instruct-2507 + EnterpriseMind LoRA, merged | Ollama (GGUF) | Q4_K_M | about 2.5 GB weights + 1.2 GB KV cache at 8k context |
+| Baseline for comparison | Qwen2.5-7B-Instruct (not fine-tuned) | Ollama | Q4_K_M | about 4.7 GB + 0.5 GB KV at 8k |
+| Embeddings | BAAI/bge-base-en-v1.5 | Model service (PyTorch) | fp16 | about 0.5 GB |
+| Reranker | BAAI/bge-reranker-base | Model service (PyTorch) | fp16 | about 0.8 GB |
+| Teacher (offline data generation only) | Qwen3-8B (or Qwen3.5-9B) | Ollama | Q4_K_M | about 5 to 6 GB; runs alone |
+
+Full budget and reasoning are in Appendix B and decision D-09.
+
+### 7.2 Fine-tuning tasks
+
+The model is fine-tuned for four narrow tasks that a general model does poorly or inconsistently at 4B scale:
+
+| Task | Input | Output | Target examples |
+|---|---|---|---|
+| T1 Query planning | Question, conversation context, list of available tools | JSON: intent (one of 14), entities, time range, tools to call | 2,500 |
+| T2 Grounded answering | Question + numbered evidence pack | Answer with inline citations; explicit "not enough evidence" when appropriate; neutral out-of-scope wording | 2,500 |
+| T3 Repository profiling | README excerpt, manifest excerpts, file tree summary | JSON: purpose, components, technologies, datasets, run instructions present (yes/no) | 700 |
+| T4 Claim verification | Claim + evidence items | JSON: supported / not supported / partially, with evidence IDs | 800 |
+| **Total** | | | **6,500 kept (about 8,000 generated, 15 to 20% rejected by filters)** |
+
+Held-out evaluation sets are separate and never used for training (Section 9).
+
+### 7.3 Dataset construction plan
+
+1. **Ground truth from ingestion.** Ingest the demo repositories first. The PostgreSQL catalogue and Neo4j graph give exact answers (members, technologies, datasets, files, dates) that are used as ground truth.
+2. **T1 generation.** About 120 question templates across the 14 intents, filled with real entities from the catalogue, then paraphrased by the teacher model (3 to 5 paraphrases each) to add natural variety, including follow-ups and typos. Plans are generated by code from the template, so labels are exact.
+3. **T2 generation.** For each sampled question, run the real retrieval pipeline to build the evidence pack. The teacher writes a cited answer. Automatic filters reject answers whose citations do not exist, whose numbers differ from SQL ground truth, or which mention entities absent from the evidence. About 15% of T2 examples deliberately contain insufficient evidence and teach the refusal style. About 10% are out-of-scope cases and teach the neutral wording.
+4. **T3 generation.** From real repository content, the teacher drafts the JSON profile; fields that rule-based extraction already knows (technologies, datasets) are overwritten with the rule-based values.
+5. **T4 generation.** Derived from accepted T2 answers: supported claims come from the answers; unsupported claims are created by swapping entities, numbers or dates.
+6. **Human review.** The developer reviews a random 5% sample (about 300 examples) and records the error rate. If it is above 10%, fix templates or filters and regenerate the affected task.
+7. **Format.** Qwen chat template, JSONL, assistant-only loss.
+
+### 7.4 Training configuration
+
+- Framework: Unsloth + TRL `SFTTrainer`, QLoRA (4-bit NF4 base), LoRA rank 16, alpha 16, dropout 0, all attention and MLP projections.
+- Max sequence length 4,096 (T2 evidence packs are capped at about 2,500 tokens).
+- Batch size 1 to 2 with gradient accumulation to an effective 16; learning rate 2e-4, cosine schedule, 2 epochs; gradient checkpointing ("unsloth" mode).
+- Split: 90% train, 5% validation (early stopping), 5% kept as an in-distribution check.
+- Export: merge LoRA, convert to GGUF Q4_K_M, register in Ollama with a `Modelfile` as `enterprisemind:4b`.
+- Training runs inside WSL2 Ubuntu. Docker Desktop and Ollama are stopped during training so the GPU and RAM are free. The merged model is exported to GGUF in WSL2 and imported into Windows Ollama with `ollama create` from the `Modelfile`.
+
+### 7.5 Time estimates (to be measured, not promised)
+
+These are planning estimates for a laptop RTX 5070. Laptop GPU power limits vary between models, so the first step of each job is to time 100 examples or 20 training steps and re-plan.
+
+| Job | Estimate | Basis |
+|---|---|---|
+| Teacher generation, T1 paraphrases (about 3,000 short outputs) | 2 h | about 2 s each |
+| Teacher generation, T2 answers (about 3,000 with evidence packs) | 6 to 7 h | about 7 to 8 s each (prompt processing + about 250 output tokens) |
+| Teacher generation, T3 + T4 | 2 to 3 h | |
+| **Total data generation** | **about 10 to 12 h (two overnight runs)** | |
+| Human review of 300 samples | 3 to 4 h | |
+| QLoRA training, 2 epochs, about 9 M tokens per epoch | 3 to 5 h | assumed 1,500 to 2,500 tokens/s for a 4B QLoRA |
+| Merge, GGUF export, Ollama import | 30 min | |
+| Evaluation run (base vs fine-tuned on benchmark) | 1 to 2 h | |
+
+A pilot run with 500 examples (about 20 to 30 minutes of training) is done first to validate the pipeline end to end.
+
+---
+
+## 8. External interface requirements
+
+### 8.1 User interface
+
+Next.js (App Router, TypeScript), server-rendered pages with client components for chat and graph. Pages: Login, Dashboard, Organization, Project, Repository, Ask, Knowledge Graph, Knowledge Health [P2], Profile, Admin.
+
+### 8.2 Software interfaces
+
+| Interface | Use |
+|---|---|
+| GitHub REST API v3 | Repository metadata, languages, contributors, issues/PRs, releases, milestones, rate limit. Authenticated with a read-only token or GitHub App installation token. |
+| GitHub webhooks | `push` (and `repository` for archive/rename) events to `/api/webhooks/github`. |
+| git CLI | `clone --filter=blob:none`, `fetch`, `diff --name-status`, `log`. |
+| Ollama HTTP API | `/api/chat` with JSON-format output for planner and verifier. |
+| Model service HTTP API | `/embed` (batch), `/rerank` (query + candidates). |
+| PostgreSQL, Neo4j (Bolt), Qdrant (gRPC/HTTP), Redis, Kafka | Native clients. |
+
+### 8.3 Backend API (main endpoints)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/auth/login`, `/api/auth/refresh` | Tokens |
+| GET | `/api/me` | Current user, role, scope |
+| GET/POST/PATCH | `/api/departments`, `/api/teams`, `/api/users` | Hierarchy management |
+| GET/POST/PATCH | `/api/projects`, `/api/projects/{id}/members` | Projects |
+| POST/DELETE | `/api/projects/{id}/repositories` | Link and unlink repositories |
+| POST | `/api/repositories/{id}/resync` | Manual resync |
+| GET | `/api/repositories/{id}` , `/files`, `/technologies`, `/datasets` | Repository facts |
+| POST | `/api/ask` (SSE stream) | Ask a question |
+| GET | `/api/ask/{message_id}/trace` | Agent trace |
+| POST | `/api/ask/{message_id}/feedback` | Rating |
+| GET | `/api/graph?focus=project:{id}` | Scoped subgraph |
+| GET | `/api/events/sync` (SSE) | Live sync status |
+| POST | `/api/webhooks/github` | Webhook receiver |
+
+---
+
+## 9. Evaluation and acceptance
+
+No numbers are reported until experiments are run.
+
+### 9.1 Benchmark
+
+- 300 questions written against the demo dataset, spread across the 14 intents in Appendix A, each with a gold answer and gold evidence IDs. Written by the developer from the ground-truth catalogue, kept separate from training data.
+- 50 of them are multi-turn (follow-up) questions.
+
+### 9.2 Metrics
+
+| Area | Metrics |
+|---|---|
+| Retrieval | Recall@10, Precision@10, MRR, NDCG@10 against gold evidence |
+| Answers | Exact-match accuracy for structured questions (members, counts, technologies, datasets); faithfulness (share of claims supported by cited evidence); citation precision; correct-refusal rate |
+| Planner | Intent accuracy, entity extraction F1, valid-JSON rate |
+| Fine-tuning effect | All of the above for: base Qwen3-4B, fine-tuned Qwen3-4B, base Qwen2.5-7B |
+| Security | Leakage test pass rate (Section 9.3) |
+| System | Latency (p50, p95), time from push to fresh answer, cache hit rate, ingestion throughput (repos/hour) |
+
+### 9.3 Permission leakage test suite
+
+- For each role, ask 40 questions about projects outside the user's scope, plus 40 indirect ones ("which teams use TensorFlow?" asked by a member).
+- Pass condition: no out-of-scope item ID appears in the retrieved context (checked from the audit log) and no out-of-scope name appears in the answer.
+- Also unit tests that each retrieval tool raises an error when called without a scope.
+
+### 9.4 Ablation study
+
+| Config | Description |
+|---|---|
+| A | Dense vector retrieval only |
+| B | Dense + BM25 (hybrid) |
+| C | B + structured SQL + graph |
+| D | C + cross-encoder reranking |
+| E | D + full agent workflow with base model |
+| F | E with fine-tuned model (the full system) |
+
+### 9.5 Acceptance criteria for Phase 1
+
+1. `docker compose up` starts all services; Ollama serves the model.
+2. A seeded hierarchy with at least 12 users and 30 repositories is ingested through Kafka.
+3. Pushing a commit to a demo repository updates the answers within 2 minutes; Resync works.
+4. The six core question types (status, completion, technologies, members, code files, datasets) return cited answers.
+5. Out-of-scope questions return the neutral reply, and the leakage suite on the Phase 1 data passes.
+6. The fine-tuning dataset pipeline runs and a pilot QLoRA run completes, with its loss curve shown.
+
+---
+
+## 10. Phase plan
+
+### 10.1 Recommended Phase 1 scope (about 30%)
+
+The Phase 1 presentation shows all the work done up to that point. The date is not fixed yet. The list below is the recommended minimum to have working by then; anything finished beyond it is shown too.
+
+The goal of Phase 1 is to show that the architecture works end to end on a small dataset, and that the hard parts (permission-aware retrieval, event-driven sync, fine-tuning pipeline) are real, not slides.
+
+**Build and demo:**
+
+1. Docker Compose stack: PostgreSQL, Neo4j, Qdrant, Redis, Kafka, backend, workers, frontend; Ollama on the host.
+2. Auth with JWT, the five-level hierarchy, the Access Guard and scope rules, seeded with 12 users (1 Org Manager, 2 department heads, 3 supervisors, 6 members across 4 teams).
+3. Profile and project pages where members link GitHub repositories, with validation.
+4. Ingestion through Kafka for about 30 repositories: metadata, files, manifests, technologies, datasets, contributors, issues/PRs.
+5. Webhook on the demo GitHub organization (via a tunnel) and the Resync button, with live sync status.
+6. Knowledge stores populated; scoped graph view of one project.
+7. Ask page answering the six core question types with citations and the agent trace, using the base Qwen3-4B model (fine-tuned model arrives in Phase 2).
+8. Live permission demo: the same question asked as a member, a supervisor and the Org Manager gives three different, correct answers.
+
+**Show as work in progress:**
+
+9. Fine-tuning data pipeline with sample generated examples, and a pilot QLoRA run (500 examples) with its loss curve.
+10. Benchmark v1 (50 questions) and the leakage test results on Phase 1 data.
+
+**Documents:** this SRS, architecture and data-flow diagrams, ER diagram, graph schema, agent design, decisions log, fine-tuning plan.
+
+**Not in Phase 1:** full fine-tune, Verification Agent beyond the citation check, Insight Agent and knowledge health page, expertise ranking, 100-user scale, Keycloak.
+
+### 10.2 Phase 2 (final submission)
+
+Full fine-tuning (T1 to T4) and evaluation of base vs fine-tuned; Verification Agent; Insight Agent and knowledge health page; expertise discovery, cross-project and change questions; scale to 100 users and 150 repositories; full benchmark (300 questions), ablation and leakage results; optional Keycloak.
+
+### 10.3 Suggested build order
+
+1. Repository skeleton, Docker Compose, configuration, CI lint.
+2. PostgreSQL schema and migrations; seed script for the hierarchy.
+3. Auth, Access Guard, hierarchy API, permission unit tests.
+4. GitHub client, cloner, analyzers (manifests, datasets, files, contributors).
+5. Kafka topics and workers; sync status.
+6. Qdrant indexing and hybrid search; Neo4j writer and graph templates; SQL templates.
+7. Agent workflow with base model; Ask API with streaming.
+8. Frontend pages.
+9. Webhook + tunnel + Resync.
+10. Fine-tuning data pipeline and pilot run.
+11. Benchmark v1 and leakage tests.
+
+---
+
+## 11. Decisions log
+
+All decisions were recorded on 2026-12-07. "Accepted" means agreed in the project chat; "Proposed" means recommended in this document and awaiting the developer's confirmation.
+
+| ID | Date | Decision | Rationale | Alternatives rejected | Status |
+|---|---|---|---|---|---|
+| D-01 | 2026-12-07 | Narrow the data source to GitHub only, public repositories only, for this version. | Solo project; GitHub gives rich, real, public data; avoids consent and confidentiality issues of private data. | Jira, Slack, Confluence, meetings (kept as Future); private repositories (need OAuth per user and stronger security review). | Accepted |
+| D-02 | 2026-12-07 | Ingest with the GitHub REST API plus `git clone --filter=blob:none`; no HTML scraping. | Stable, documented, rate-limited fairly; blobless clone gives full history cheaply and does not use the REST budget for file contents. | Scraping github.com (fragile, against terms); REST-only file fetch (one request per file would exhaust the 5,000/hour budget). | Accepted |
+| D-03 | 2026-12-07 | Hierarchy: Org Manager → Department → Supervisor → Team → Member. | Matches the developer's organizational model. | Flat teams; arbitrary-depth tree (harder to reason about and test). | Accepted |
+| D-04 | 2026-12-07 | Every user has a profile tied to their hierarchy position; members link repositories to projects on their team. | Gives the twin an authoritative mapping between people, teams, projects and repositories. | Inferring membership only from commits (misses non-committing members, misattributes forks). | Accepted |
+| D-05 | 2026-12-07 | Access scope: Org Manager sees all; a Department Head sees their department; a Supervisor sees the teams they supervise; a Member sees their own team. | Developer's rule. A supervisor can have several teams and sees exactly the teams under them (confirmed in the project chat). | Supervisor sees the whole department; supervisor limited to a single team. | Accepted |
+| D-06 | 2026-12-07 | Permission filtering happens inside every retrieval query (SQL, Cypher, Qdrant payload filter), driven by the Access Guard, before any data reaches the model. | Post-filtering after retrieval can leak through the model or through ranking side effects; pre-filtering is testable. | Filtering the answer text after generation; separate index per team (duplicates data for shared repos). | Accepted |
+| D-07 | 2026-12-07 | Re-sync on push via webhooks (GitHub App or organization webhook), plus a manual Resync button, plus scheduled conditional polling for repositories without webhooks. | Webhooks need admin rights on the repo, which members lack for third-party public repos; polling with ETag costs nothing when unchanged; Resync gives members control. | Webhooks only (cannot cover all repos); polling only (not "on push"). | Accepted (polling fallback Proposed) |
+| D-08 | 2026-12-07 | No hosted LLM APIs or LLM API keys. All models are open weights running locally. | Faculty rule. | OpenAI, Anthropic, Gemini APIs. | Accepted |
+| D-09 | 2026-12-07 | Fine-tune **Qwen3-4B-Instruct-2507** and serve it as Q4_K_M in Ollama. Use Qwen2.5-7B-Instruct (Q4) as an un-tuned baseline in the evaluation. | At query time the GPU must also hold the embedder and reranker. 4B Q4 (about 2.5 GB) + 8k KV cache (about 1.2 GB) + bge models (about 1.3 GB) totals about 6 GB, leaving safe headroom on 8 GB. QLoRA on 4B fits comfortably and trains about twice as fast as 7B, allowing more iterations. Apache-2.0 licence. Text-only, non-thinking model suits fast JSON planning. | Qwen2.5-7B as the main model (fits at about 7.4 GB total but leaves almost no headroom, so Ollama may spill layers to CPU and slow down; QLoRA at 7B is tight at 4k sequence length). Qwen3.5-4B (Unsloth advises against QLoRA for Qwen3.5 and bf16 LoRA needs about 10 GB; Ollama has had trouble loading custom Qwen3.5 GGUFs). Qwen2.5-3B (older, restrictive research licence). Qwen3-8B (about 6 GB minimum to train, too tight). | Accepted (2026-12-08; changes the coordinator's 7B suggestion) |
+| D-10 | 2026-12-07 | Embeddings bge-base-en-v1.5 (768-d), reranker bge-reranker-base, served by a small local model service. | Small, strong, well documented, fit beside the LLM. | bge-m3 (larger, 1024-d, slower on 8 GB); hosted embedding APIs (D-08). | Accepted |
+| D-11 | 2026-12-07 | Implement BM25 as Qdrant sparse vectors and fuse with dense results using reciprocal rank fusion inside Qdrant. | One store, one permission filter, native hybrid query. | Elasticsearch/OpenSearch (extra 1 to 2 GB RAM); PostgreSQL full-text (second filter path to secure). | Proposed |
+| D-12 | 2026-12-07 | Fine-tuning is mandatory: QLoRA with Unsloth on four tasks (planning, grounded answering, repository profiling, claim verification), about 6,500 kept examples. | Faculty rule; these narrow tasks benefit most from tuning at 4B scale and are measurable. | Fine-tuning for general knowledge of repos (stale after every push; RAG handles freshness); full fine-tuning (does not fit 8 GB). | Accepted (task split Proposed) |
+| D-13 | 2026-12-07 | Generate synthetic data locally: templates + real catalogue ground truth + a local teacher model (Qwen3-8B Q4) for paraphrases and answer drafts, with automatic filters and a 5% human review. | No API keys allowed; ground truth from the catalogue makes labels exact; filters remove hallucinated answers. | Hosted teacher models (D-08); fully hand-written data (too slow solo). | Proposed |
+| D-14 | 2026-12-07 | Keep Kafka as the event backbone, single broker in KRaft mode, with the topics in Section 3.3. | Developer's choice; decouples webhook, Resync and polling from slow processing; demonstrates event-driven design. | Redis Streams or Celery (lighter, but Kafka was requested and is part of the original design). | Accepted |
+| D-15 | 2026-12-07 | Agent roster changes: add **Access Guard** (policy component), add **Structured Data Agent**, promote **Verification Agent** to core and fold the Citation Agent into it, add **Repository Analysis Agent** for ingestion, keep **Knowledge Maintenance Agent**, rename Recommendation + Monitoring agents to **Insight Agent** (Phase 2). Planner, Research, Knowledge Graph, Memory and Reasoning agents are kept. | Accuracy: structured facts (members, counts, status) should come from SQL, not text search; verification catches unsupported claims from a small model; a separate analysis agent keeps ingestion logic clean. | Keeping the original roster unchanged (Research Agent would mix SQL and vector logic; citations unchecked); a single monolithic agent (no explainable trace). | Accepted (2026-12-08) |
+| D-16 | 2026-12-07 | The LLM never writes SQL or Cypher. Tools are parameterized templates selected by the Planner. | Templates always carry the scope filter, so they cannot leak; small models write unreliable queries; easier to test. | Text-to-SQL / text-to-Cypher (accuracy and permission risks). | Proposed |
+| D-17 | 2026-12-07 | Phase 1 auth uses app-issued JWT (Argon2id passwords, roles from the hierarchy in PostgreSQL). Keycloak is optional in Phase 2 behind the same interface. | Keycloak needs about 0.7 to 1 GB RAM on a 16 GB machine already running five data services; hierarchy-based scope is application logic either way. | Keycloak from day one (RAM and setup cost, no gain for the demo). | Accepted (2026-12-08) |
+| D-18 | 2026-12-07 | Demo scale: **Phase 1: 12 users, 30 repositories. Final: 100 users, 150 repositories.** Optional ingestion-only stress test with up to 500 repositories. | Users are cheap (rows in PostgreSQL), so 100 users makes the hierarchy demo realistic. Repositories cost GPU time and RAM: initial sync about 12 REST calls per repo (150 repos about 1,800 calls, well within 5,000/hour), but embedding plus LLM profiling is about 1 minute per repo on this laptop, so 150 repos re-index in about 2.5 h while 500 would take about 8 to 10 h, every time chunking changes. 150 repos is about 90k chunks, comfortable in Qdrant RAM. | 100 users / 500 repos (overnight re-index, Qdrant RAM pressure on 16 GB, disk); 10 users / 100 repos (too few users to show five hierarchy levels convincingly). | Accepted (2026-12-08) |
+| D-19 | 2026-12-07 | Demo data comes from a demo GitHub organization with seeded repositories (including the Payment Service migration story) plus curated public repositories. | Seeded repos give known ground truth and allow org webhooks; public repos add realism and variety. | Only third-party public repos (no webhooks, no known ground truth, real people's data). | Proposed |
+| D-20 | 2026-12-07 | Keep the stack: FastAPI, PostgreSQL, Neo4j Community, Qdrant, Redis, Kafka, Next.js, Docker Compose, LangGraph. Ollama runs on the Windows host for direct GPU access. | Matches the brief; all free and open source; Ollama on host avoids GPU passthrough issues. | Neo4j Enterprise (licence); vLLM (no native Windows support, higher VRAM overhead). | Accepted |
+| D-21 | 2026-12-07 | Code conventions are fixed in `CLAUDE.md`: typed Python, small modules, meaningful comments only, no banners or emoji, consistent naming, Conventional Commits, tests for permissions and retrieval. | University requirement for clean, explainable code. | None. | Accepted |
+| D-22 | 2026-12-07 | Phase 1 covers about 30%: end-to-end pipeline on 12 users / 30 repos, six core question types, live permission demo, webhook and Resync, fine-tuning pipeline with a pilot run (Section 10.1). | Shows every risky part working at small scale. The presentation shows all work completed by then; date not fixed. | Showing only UI mockups (weak); attempting full fine-tune in Phase 1 (risky before data is stable). | Accepted (date open) |
+| D-23 | 2026-12-07 | Project completion is reported as an evidence-based estimate (declared status/progress, milestones, issues, README checklists, releases) with the signals shown. | GitHub has no reliable completion field; honesty requirement. | A single computed percentage presented as fact. | Proposed |
+| D-24 | 2026-12-07 | Decision reconstruction is limited to repository evidence: commit messages, PRs, issues and ADR files (`docs/adr/*.md`). | Meetings and tickets are out of scope this version. | Dropping decision reconstruction entirely (loses a key use case of the brief). | Proposed |
+| D-25 | 2026-12-07 | Deep code parsing (symbol-aware chunking, import extraction) for Python, JavaScript/TypeScript and Java; other languages use line-based chunking and manifest detection only. | Covers most student and demo repos; keeps parser work bounded for one developer. | Tree-sitter for every language (time). | Proposed |
+| D-26 | 2026-12-07 | Demo questions cover status/availability, completion, technologies, members, code files, datasets, plus expertise discovery, library usage, cross-project dataset reuse, documentation gaps, knowledge concentration risk, recent changes, similar projects and the permission demo (Appendix A). | Developer's list plus questions the graph and catalogue answer well. | | Accepted (additions Proposed) |
+| D-27 | 2026-12-07 | Model service runs embeddings on GPU during ingestion and may fall back to CPU at query time if VRAM is short (a single query embedding is fast on CPU). | Guarantees the LLM never spills to CPU. | Always GPU (risk of contention during ingestion + chat). | Proposed |
+| D-28 | 2026-12-07 | Run on Windows: data services and Kafka in Docker Desktop (WSL2 backend), Ollama as the native Windows app, model service in Docker with GPU access, fine-tuning in WSL2 Ubuntu, source code in the WSL2 file system (Section 3.6). | Windows is the developer's OS. Kafka is not supported natively on Windows; Unsloth and bitsandbytes are most reliable under WSL2; Ollama on Windows uses the GPU without passthrough; WSL2 file system avoids slow `/mnt/c` I/O. | Dual-boot Linux (setup time, not needed); everything native on Windows (Kafka unsupported, training libraries less reliable); vLLM (no Windows support). | Accepted |
+| D-29 | 2026-12-07 | Cap WSL2 at 8 GB RAM through `.wslconfig` and set per-container memory limits. | Docker Desktop otherwise grows to most of the 16 GB and starves Windows, Ollama and the browser. | No cap (instability during demo). | Proposed |
+
+---
+
+## 12. Appendix A: Demo question catalogue
+
+| # | Intent | Example question | Main sources | Phase |
+|---|---|---|---|---|
+| 1 | Availability / status | "Is the Smart Attendance project still active? When was it last updated?" | PostgreSQL (repo metadata, sync jobs, declared status) | P1 |
+| 2 | Completion | "How complete is the Payment Service project?" | PostgreSQL (declared progress, milestones, issues, releases), README checklist chunks | P1 |
+| 3 | Technologies | "What technologies does the Inventory API use?" | PostgreSQL `repo_technologies`, manifest evidence | P1 |
+| 4 | Members | "Who is working on the Payment Service project?" | PostgreSQL `project_members`, Neo4j `CONTRIBUTED_TO` | P1 |
+| 5 | Code files | "Which files handle user login in the Auth Service?" / "List the Python files in the ML pipeline repo." | Qdrant hybrid search + rerank; `repo_files` | P1 |
+| 6 | Datasets | "Which datasets does the crop-prediction project use?" | PostgreSQL `repo_datasets` with path/line evidence | P1 |
+| 7 | Expertise discovery | "Which contributors have strong evidence of relevant technical experience with FastAPI?" | Neo4j (MODIFIED files importing FastAPI, CONTRIBUTED_TO), manifests | P2 |
+| 8 | Library usage | "Which projects depend on TensorFlow, and which versions?" | Neo4j `DEPENDS_ON`, PostgreSQL | P2 |
+| 9 | Dataset reuse | "Is any other team using the same dataset as our project?" | Neo4j `USES_DATASET` (scope-filtered) | P2 |
+| 10 | Documentation gaps | "Which projects in my team have no README or setup instructions?" | PostgreSQL file inventory, T3 profiles | P2 |
+| 11 | Knowledge concentration risk | "Which repositories depend on a single contributor?" | Neo4j/PostgreSQL contributor shares | P2 |
+| 12 | Recent changes | "What changed in the Payment Service since last week?" | Commits and PRs since date | P2 |
+| 13 | Decision reconstruction | "Why did the Payment Service move from MongoDB to PostgreSQL?" | ADR file, PR, issue, commit messages (seeded repo) | P2 |
+| 14 | Similar projects | "Is there already a project that does face recognition?" | Qdrant over README/summaries, scope-filtered | P2 |
+| — | Permission demo | A member asks about another department's project and gets the neutral reply; the Org Manager asks the same and gets the answer. | Access Guard | P1 |
+
+---
+
+## 13. Appendix B: Hardware budget
+
+### B.1 VRAM at query time (8 GB RTX 5070 Laptop)
+
+| Item | Qwen3-4B (chosen) | Qwen2.5-7B (alternative) |
+|---|---|---|
+| Model weights, Q4_K_M | about 2.5 GB | about 4.7 GB |
+| KV cache, 8k context, fp16 | about 1.2 GB (36 layers × 8 KV heads × 128 dim) | about 0.5 GB (28 layers × 4 KV heads × 128 dim) |
+| CUDA context and runtime buffers | about 0.5 GB | about 0.5 GB |
+| bge-base-en-v1.5 (fp16) + activations | about 0.5 GB | about 0.5 GB |
+| bge-reranker-base (fp16) + activations | about 0.8 GB | about 0.8 GB |
+| Windows display / other apps on dGPU | about 0.3 to 0.5 GB | about 0.3 to 0.5 GB |
+| **Total** | **about 5.8 to 6.0 GB** | **about 7.3 to 7.5 GB** |
+
+The 7B option technically fits but leaves under 1 GB, so a longer context or a second request would push Ollama to offload layers to the CPU. These are estimates from model sizes and architecture; they will be confirmed with `nvidia-smi` in the first week.
+
+### B.2 VRAM during fine-tuning
+
+Unsloth lists QLoRA minimums of about 3.5 GB for 3B and 5 GB for 7B. A 4B model at 4,096 sequence length with gradient checkpointing is expected at about 5 to 6 GB. All other GPU users are stopped during training.
+
+### B.3 System RAM (16 GB)
+
+| Item | Budget |
+|---|---|
+| Windows + background | 3.5 to 4 GB |
+| PostgreSQL | 0.4 GB |
+| Neo4j (heap 768 MB + page cache 512 MB) | 1.5 GB |
+| Qdrant (90k chunks, int8 quantized) | 0.5 to 0.8 GB |
+| Redis | 0.1 GB |
+| Kafka (KRaft, heap 512 MB) | 0.8 GB |
+| Backend API + workers | 1.0 GB |
+| Model service (CPU side) | 1.0 GB |
+| Ollama (CPU side) | 0.5 GB |
+| Next.js | 0.5 GB |
+| Browser for the demo | 1.5 GB |
+| **Total** | **about 11 to 12 GB** |
+
+On Windows, `.wslconfig` caps WSL2 (and therefore Docker Desktop) at 8 GB, which covers PostgreSQL, Neo4j, Qdrant, Redis, Kafka, the backend, the model service and Next.js (about 6 GB). Ollama and the browser run on the Windows side, outside that cap.
+
+### B.4 Disk
+
+About 10 GB for 150 blobless clones plus checkouts, 5 GB for models, 5 GB for databases. 40 GB free is recommended.
+
+---
+
+## 14. Appendix C: Traceability matrix
+
+| Developer requirement (project chat) | Requirements | Decisions |
+|---|---|---|
+| 8 GB VRAM, 16 GB RAM | NFR-08, NFR-09, Section 7, Appendix B | D-09, D-10, D-17, D-27, D-29 |
+| Windows machine | C-8, Section 3.6 | D-20, D-28, D-29 |
+| No API keys; fine-tune an open model | Section 7 | D-08, D-09, D-12, D-13 |
+| Five-level hierarchy, supervisor with several teams | FR-02 to FR-04, FR-50 | D-03, D-05 |
+| Scope rules | FR-50 to FR-54, NFR-01 | D-05, D-06, D-16 |
+| Public repos only | FR-06, FR-10 | D-01, D-02 |
+| Profiles linked to hierarchy | FR-04, FR-05, FR-08 | D-04 |
+| Required demo questions | FR-32 to FR-37, Appendix A | D-26, D-23 |
+| Re-sync on push + manual Resync | FR-16 to FR-20 | D-07 |
+| Kafka and multi-agent design, best UX and accuracy | Section 3.3, 3.4, FR-60 to FR-67 | D-14, D-15, D-16 |
+| Solo developer | Section 10 | D-22, D-25 |
+| 30% Phase 1 | Section 10.1 | D-22 |
+| Demo scale | NFR-07 | D-18, D-19 |
+| Clean, explainable code | NFR-11, `CLAUDE.md` | D-21 |
