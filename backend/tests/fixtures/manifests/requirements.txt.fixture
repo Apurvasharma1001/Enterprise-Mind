@@ -1,0 +1,14 @@
+# Web service
+fastapi[standard]>=0.115,<1.0
+SQLAlchemy==2.0.36  # database toolkit
+psycopg2-binary==2.9.10 \
+    --hash=sha256:0f2bd2a0c1d3e1c2b2a4b5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6
+pywin32>=306; sys_platform == "win32"
+requests (>=2.32)
+python-dotenv @ https://example.com/python_dotenv-1.0.1-py3-none-any.whl
+
+-r requirements-dev.txt
+--index-url https://pypi.org/simple
+-e ./local-package
+git+https://github.com/example/tool.git#egg=tool
+./wheels/private_package-1.0-py3-none-any.whl

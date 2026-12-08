@@ -1,0 +1,13 @@
+[package]
+name = "ledger"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.7.9"
+serde = { version = "1.0.215", features = ["derive"] }
+tokio-postgres = "0.7.12"
+ledger-core = { path = "../ledger-core" }
+
+[dev-dependencies]
+proptest = "1.5.0"

@@ -1,0 +1,14 @@
+module github.com/example/payments
+
+go 1.23
+
+require (
+	github.com/gin-gonic/gin v1.10.0
+	github.com/jackc/pgx/v5 v5.7.1
+	// The text module comes in through gin.
+	golang.org/x/text v0.20.0 // indirect
+)
+
+require github.com/stretchr/testify v1.10.0
+
+replace github.com/example/shared => ../shared

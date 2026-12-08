@@ -1,0 +1,16 @@
+[tool.poetry]
+name = "demo-worker"
+version = "0.1.0"
+
+[tool.poetry.dependencies]
+python = "^3.11"
+Django = "^5.1"
+celery = { version = "^5.4", extras = ["redis"] }
+internal-tools = { path = "../internal-tools", develop = true }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

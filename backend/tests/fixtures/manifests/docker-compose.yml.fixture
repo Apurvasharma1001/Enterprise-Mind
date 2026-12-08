@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17
+  cache:
+    image: "redis:7.4-alpine"
+  backend:
+    image: '${DOCKER_IMAGE_BACKEND}:${TAG-latest}'
+    build: ./backend
+  worker:
+    image: worker:latest
+    depends_on:
+      - db
+    build:
+      context: ./worker
+  payments:
+    image: localhost:5000/payments:1.4
+  ledger:
+    image: registry.example.com:5000/ledger
+  proxy:
+    # A reverse proxy in front of the services.
+    image: traefik  # the deploy script pins the version
