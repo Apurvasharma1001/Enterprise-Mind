@@ -26,7 +26,7 @@ The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. T
 
 All commands run in a WSL2 shell from `~/enterprisemind`.
 
-Start the data services after setting the passwords in `.env`:
+Start the data services after setting the passwords and `JWT_SECRET_KEY` in `.env` (the comment above `JWT_SECRET_KEY` shows how to generate one):
 
 ```bash
 cp .env.example .env
@@ -48,6 +48,12 @@ uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
 
 The seed loads only into an empty database. To start again, run `uv run alembic downgrade base`, which deletes the tables and their data, and then both commands again.
 
+Give the demo users a password. Every user without one gets `DEMO_USER_PASSWORD` from `.env`; users who already have a password keep it:
+
+```bash
+uv run python -m scripts.set_demo_passwords
+```
+
 Run the backend and its checks:
 
 ```bash
@@ -61,4 +67,6 @@ uv run mypy
 
 The API answers at http://localhost:8000/api/health.
 
-The integration tests need PostgreSQL running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one.
+To try signing in, open http://localhost:8000/docs and run `POST /api/auth/login` with a demo email, such as `rohan.das@technova.test`, and the demo password. Press Authorize, paste the `access_token` from the reply, and run `GET /api/me`. The access token lasts 15 minutes; `POST /api/auth/refresh` swaps the refresh token for a new pair.
+
+The integration tests need PostgreSQL and Redis running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept.

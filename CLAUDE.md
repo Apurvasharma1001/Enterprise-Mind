@@ -51,9 +51,12 @@ enterprisemind/
       api/                      HTTP routes, one file per resource
         auth.py  users.py  hierarchy.py  projects.py  repositories.py
         ask.py  graph.py  webhooks.py  sync_events.py  health.py
+        dependencies.py         per-request database session, Redis client and settings
       auth/
         passwords.py            Argon2id hashing
+        login.py                email and password check
         tokens.py               JWT create/verify
+        refresh_tokens.py       single-use refresh tokens stored in Redis
         access_scope.py         AccessScope and the Access Guard
         dependencies.py         FastAPI dependencies (current_user, scope)
       db/
@@ -106,6 +109,7 @@ enterprisemind/
       integration/
     scripts/                    run from backend/ with: uv run python -m scripts.<name>
       seed_hierarchy.py
+      set_demo_passwords.py
       seed_demo_repos.py
   data/
     seed/
@@ -132,7 +136,7 @@ Put new code where it belongs in this layout. Ask before adding a new top-level 
 
 ## Tech stack and versions
 
-- Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async, asyncpg driver), Alembic, LangGraph, aiokafka, neo4j driver, qdrant-client, redis-py, httpx.
+- Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async, asyncpg driver), Alembic, LangGraph, aiokafka, neo4j driver, qdrant-client, redis-py, httpx, argon2-cffi (password hashing), PyJWT (access tokens).
 - PostgreSQL 16, Neo4j 5 Community, Qdrant, Redis 7, Apache Kafka in KRaft mode (single broker).
 - Ollama as the native Windows app, model `enterprisemind:4b` (base `qwen3:4b-instruct-2507-q4_K_M` until the fine-tune is ready).
 - Model service: sentence-transformers / FlagEmbedding with `BAAI/bge-base-en-v1.5` and `BAAI/bge-reranker-base`.
@@ -156,6 +160,7 @@ cd backend && uv run mypy
 cd frontend && npm run dev
 cd frontend && npm run lint
 cd backend && uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
+cd backend && uv run python -m scripts.set_demo_passwords
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```

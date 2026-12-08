@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Document | Software Requirements Specification (structure follows IEEE 830 / ISO/IEC/IEEE 29148) |
-| Version | 1.3 (D-30 added: hierarchy storage and seed file format) |
+| Version | 1.4 (D-31 added: sign-in tokens and access scope checks) |
 | Date | 2026-12-08 |
 | Author | Apurva (B.Tech final-year major project, solo developer) |
 | Status | Draft for Phase 1 review |
@@ -520,7 +520,7 @@ Next.js (App Router, TypeScript), server-rendered pages with client components f
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/auth/login`, `/api/auth/refresh` | Tokens |
+| POST | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | Tokens |
 | GET | `/api/me` | Current user, role, scope |
 | GET/POST/PATCH | `/api/departments`, `/api/teams`, `/api/users` | Hierarchy management |
 | GET/POST/PATCH | `/api/projects`, `/api/projects/{id}/members` | Projects |
@@ -668,6 +668,7 @@ Decisions D-01 to D-29 were recorded on 2026-12-07; later ones carry their own d
 | D-28 | 2026-12-07 | Run on Windows: data services and Kafka in Docker Desktop (WSL2 backend), Ollama as the native Windows app, model service in Docker with GPU access, fine-tuning in WSL2 Ubuntu, source code in the WSL2 file system (Section 3.6). | Windows is the developer's OS. Kafka is not supported natively on Windows; Unsloth and bitsandbytes are most reliable under WSL2; Ollama on Windows uses the GPU without passthrough; WSL2 file system avoids slow `/mnt/c` I/O. | Dual-boot Linux (setup time, not needed); everything native on Windows (Kafka unsupported, training libraries less reliable); vLLM (no Windows support). | Accepted |
 | D-29 | 2026-12-07 | Cap WSL2 at 8 GB RAM through `.wslconfig` and set per-container memory limits. | Docker Desktop otherwise grows to most of the 16 GB and starves Windows, Ollama and the browser. | No cap (instability during demo). | Proposed |
 | D-30 | 2026-12-08 | Hierarchy storage: every team has exactly one supervisor, stored as `teams.supervisor_id` (NOT NULL). A department's head is the user whose `department_id` points to it (unique, so at most one). A CHECK constraint ties each role to its position: a member has a team, a department head has a department, supervisors and the Org Manager have neither. The database holds one organization, so the Org Manager's scope is every team. The hierarchy seed file is TOML. | One supervisor per team is the developer's rule, and a column lets the database enforce it. Storing each link once means two copies cannot disagree. TOML is read by `tomllib` in the standard library and nests departments, teams and people. | `team_supervisors` link table (allows several supervisors per team); `departments.head_user_id` beside `users.department_id` (two copies of one link); YAML (needs PyYAML); CSV (flat rows, no nesting). | Accepted (2026-12-08) |
+| D-31 | 2026-12-08 | Sign-in and access scope (FR-01, FR-50, FR-51). The access token is an HS256 JWT that carries only the user id and lasts 15 minutes. The refresh token is a random string that lasts 7 days; Redis stores only its SHA-256 hash, each refresh uses it up and issues a new one, and `POST /api/auth/logout` deletes it. On every request the Access Guard loads the user from PostgreSQL, refuses inactive users, and computes the scope (team ids and department ids) from their current position. Hierarchy reads filter by the scope inside the query: a user sees the teams and departments in scope, the people in those teams, those teams' supervisors, the heads of those departments, the Org Manager and themselves. Demo users share one password, `DEMO_USER_PASSWORD` in `.env`. | A change of role, team or active status applies on the next request, not when a token expires. Redis already runs and expires keys by itself. A copy of the Redis data holds no usable refresh token, and a refresh token works only once. | Role and team ids inside the JWT (stale until it expires); refresh tokens as long-lived JWTs (cannot be revoked); refresh tokens in PostgreSQL (expired rows need a cleanup job); a password for each demo user (more to remember, no gain for the demo). | Accepted (2026-12-08) |
 
 ---
 
