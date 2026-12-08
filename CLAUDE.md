@@ -11,7 +11,7 @@ EnterpriseMind is an Organizational Digital Twin built from GitHub. Users sit in
 1. **No hosted LLM APIs.** Never add `openai`, `anthropic`, `google-generativeai`, `cohere`, `mistralai` or similar SDKs, and never call a hosted model endpoint. All models run locally: Ollama for the LLM, the `model_service` for embeddings and reranking.
 2. **Permission scope is mandatory.** Every function that reads knowledge (SQL repository, Cypher template, Qdrant search) takes an `AccessScope` argument and applies it inside the query. A function that reads knowledge without a scope is a bug. Never filter results after retrieval as the only protection.
 3. **The LLM never writes SQL or Cypher.** Retrieval tools are parameterized templates. The Planner chooses a template and fills parameters; code validates them.
-4. **GitHub access only through the REST API and git.** No HTML scraping. Respect `x-ratelimit-remaining`. Public repositories only.
+4. **GitHub access only through the REST API and git.** No HTML scraping. Respect `x-ratelimit-remaining`. Public repositories only. The app only reads GitHub; only the demo scripts write, to the demo organization, with `DEMO_GITHUB_TOKEN` (SRS D-39).
 5. **Fit the hardware.** 8 GB VRAM, 16 GB RAM. Do not add services or models without checking the budget in SRS Appendix B. Do not raise the Ollama context above 8,192 without asking.
 6. **No fabricated numbers.** Never hard-code metrics, fake progress percentages or sample evaluation results. Completion is always shown as an estimate with its signals.
 7. **Windows host.** The machine runs Windows. Code must work in Docker Desktop (WSL2 backend) and inside WSL2 Ubuntu. Do not assume native Linux services, a Linux GPU driver, or that Kafka or vLLM can run on Windows directly.
@@ -180,6 +180,7 @@ cd frontend && npm run dev
 cd frontend && npm run lint
 cd backend && uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
 cd backend && uv run python -m scripts.set_demo_passwords
+cd backend && uv run python -m scripts.check_demo_token     check the demo organization token
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```
