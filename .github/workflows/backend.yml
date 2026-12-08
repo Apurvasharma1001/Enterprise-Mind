@@ -39,7 +39,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv has no major version tag after v7, so the step names a full release.
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           working-directory: backend
       # The settings reject the placeholder JWT_SECRET_KEY in .env.example, so CI makes a real key.
