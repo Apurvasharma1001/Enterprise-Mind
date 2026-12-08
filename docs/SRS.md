@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Document | Software Requirements Specification (structure follows IEEE 830 / ISO/IEC/IEEE 29148) |
-| Version | 1.4 (D-31 added: sign-in tokens and access scope checks) |
+| Version | 1.5 (D-32 and D-33 added: supervisors' departments and hierarchy edits) |
 | Date | 2026-12-08 |
 | Author | Apurva (B.Tech final-year major project, solo developer) |
 | Status | Draft for Phase 1 review |
@@ -235,7 +235,7 @@ User question
 
 ### 3.5 Permission model
 
-- Each user has a role and a position: `team_id` for members, `supervised_team_ids` for supervisors, `department_id` for department heads, `org_id` for the org manager.
+- Each user has a role and a position: `team_id` for members, `department_id` for department heads and supervisors (a supervisor's teams are the teams whose `supervisor_id` names them, D-32), `org_id` for the org manager.
 - The Access Guard turns this into `scope.team_ids`.
 - Every indexed item carries `team_ids` (the teams whose projects link the repository; a repository linked by two teams carries both) plus `department_ids` and `org_id`.
 - PostgreSQL queries join through `project_repositories -> projects -> teams` and filter by `team_id = ANY(:team_ids)`.
@@ -372,8 +372,8 @@ Priority: **M** must, **S** should, **C** could.
 |---|---|
 | `organizations` | id, name |
 | `departments` | id, organization_id, name |
-| `teams` | id, department_id, name, supervisor_id |
-| `users` | id, email, password_hash (nullable), full_name, role, team_id (nullable), department_id (nullable, unique), github_username, is_active |
+| `teams` | id, department_id, name, supervisor_id (a supervisor of the same department) |
+| `users` | id, email, password_hash (nullable), full_name, role, team_id (nullable), department_id (nullable; set for department heads and supervisors; one active head per department), github_username, is_active |
 | `user_commit_identities` | user_id, email |
 | `projects` | id, team_id, name, description, declared_status, declared_progress, created_by |
 | `project_members` | project_id, user_id, project_role |
@@ -667,8 +667,10 @@ Decisions D-01 to D-29 were recorded on 2026-12-07; later ones carry their own d
 | D-27 | 2026-12-07 | Model service runs embeddings on GPU during ingestion and may fall back to CPU at query time if VRAM is short (a single query embedding is fast on CPU). | Guarantees the LLM never spills to CPU. | Always GPU (risk of contention during ingestion + chat). | Proposed |
 | D-28 | 2026-12-07 | Run on Windows: data services and Kafka in Docker Desktop (WSL2 backend), Ollama as the native Windows app, model service in Docker with GPU access, fine-tuning in WSL2 Ubuntu, source code in the WSL2 file system (Section 3.6). | Windows is the developer's OS. Kafka is not supported natively on Windows; Unsloth and bitsandbytes are most reliable under WSL2; Ollama on Windows uses the GPU without passthrough; WSL2 file system avoids slow `/mnt/c` I/O. | Dual-boot Linux (setup time, not needed); everything native on Windows (Kafka unsupported, training libraries less reliable); vLLM (no Windows support). | Accepted |
 | D-29 | 2026-12-07 | Cap WSL2 at 8 GB RAM through `.wslconfig` and set per-container memory limits. | Docker Desktop otherwise grows to most of the 16 GB and starves Windows, Ollama and the browser. | No cap (instability during demo). | Proposed |
-| D-30 | 2026-12-08 | Hierarchy storage: every team has exactly one supervisor, stored as `teams.supervisor_id` (NOT NULL). A department's head is the user whose `department_id` points to it (unique, so at most one). A CHECK constraint ties each role to its position: a member has a team, a department head has a department, supervisors and the Org Manager have neither. The database holds one organization, so the Org Manager's scope is every team. The hierarchy seed file is TOML. | One supervisor per team is the developer's rule, and a column lets the database enforce it. Storing each link once means two copies cannot disagree. TOML is read by `tomllib` in the standard library and nests departments, teams and people. | `team_supervisors` link table (allows several supervisors per team); `departments.head_user_id` beside `users.department_id` (two copies of one link); YAML (needs PyYAML); CSV (flat rows, no nesting). | Accepted (2026-12-08) |
+| D-30 | 2026-12-08 | Hierarchy storage: every team has exactly one supervisor, stored as `teams.supervisor_id` (NOT NULL). A department's head is the user whose `department_id` points to it (unique, so at most one). A CHECK constraint ties each role to its position: a member has a team, a department head has a department, supervisors and the Org Manager have neither. The database holds one organization, so the Org Manager's scope is every team. The hierarchy seed file is TOML. | One supervisor per team is the developer's rule, and a column lets the database enforce it. Storing each link once means two copies cannot disagree. TOML is read by `tomllib` in the standard library and nests departments, teams and people. | `team_supervisors` link table (allows several supervisors per team); `departments.head_user_id` beside `users.department_id` (two copies of one link); YAML (needs PyYAML); CSV (flat rows, no nesting). | Accepted (2026-12-08); amended by D-32 |
 | D-31 | 2026-12-08 | Sign-in and access scope (FR-01, FR-50, FR-51). The access token is an HS256 JWT that carries only the user id and lasts 15 minutes. The refresh token is a random string that lasts 7 days; Redis stores only its SHA-256 hash, each refresh uses it up and issues a new one, and `POST /api/auth/logout` deletes it. On every request the Access Guard loads the user from PostgreSQL, refuses inactive users, and computes the scope (team ids and department ids) from their current position. Hierarchy reads filter by the scope inside the query: a user sees the teams and departments in scope, the people in those teams, those teams' supervisors, the heads of those departments, the Org Manager and themselves. Demo users share one password, `DEMO_USER_PASSWORD` in `.env`. | A change of role, team or active status applies on the next request, not when a token expires. Redis already runs and expires keys by itself. A copy of the Redis data holds no usable refresh token, and a refresh token works only once. | Role and team ids inside the JWT (stale until it expires); refresh tokens as long-lived JWTs (cannot be revoked); refresh tokens in PostgreSQL (expired rows need a cleanup job); a password for each demo user (more to remember, no gain for the demo). | Accepted (2026-12-08) |
+| D-32 | 2026-12-08 | Supervisors belong to a department (amends D-30). `users.department_id` is set for department heads and supervisors, and the CHECK constraint requires it for both. A team names its supervisor through the pair (`supervisor_id`, `department_id`), a composite foreign key to (`users.id`, `users.department_id`), so a team's supervisor always belongs to the team's department. The unique rule on `users.department_id` becomes a partial unique index over active department heads. Migration 0002 gives each existing supervisor the department of their teams. | A new supervisor has a place in the hierarchy before they get a team, so the department head can see and manage them. The database itself refuses a supervisor from another department. A deactivated head keeps their department, and the department can still get a new head. | Finding a supervisor's department through their teams (a supervisor without a team would have none); checking the department in code only (two edits at the same time could break the rule); keeping the plain unique rule (a deactivated head would block the next one). | Accepted (2026-12-08) |
+| D-33 | 2026-12-08 | Hierarchy edits (FR-54) through `POST` and `PATCH` on `/api/departments`, `/api/teams` and `/api/users`. Departments, department heads and every role change belong to the Org Manager. A department's teams and supervisors belong to the Org Manager and that department's head. A team's members belong to the Org Manager, the department head and the team's supervisor. An item outside the user's scope gets 404, the same reply as a missing item; a visible item the user may not change gets 403; a change that breaks a unique rule (email, GitHub username, department name, team name within a department, a second active head) gets 409. Nobody deactivates themselves or changes their own role. A supervisor who still has teams cannot be deactivated, change role or leave their department (409 naming the teams). No further Org Manager can be added. A new user has no password until `scripts.set_demo_passwords` runs again. Deleting, profile editing (FR-08) and the admin page come later. | The rights reuse the scope: a user changes only positions inside their scope and below their role. A 404 for out-of-scope items keeps their existence hidden (FR-52). Checking a supervisor's teams first gives a message that names them instead of a foreign key error. | Supervisors adding or changing supervisors (FR-54 gives supervisors their teams, not the department); department heads changing roles (a promotion changes what someone can see); 403 for out-of-scope items (reveals that they exist). | Accepted (2026-12-08) |
 
 ---
 
@@ -746,8 +748,8 @@ About 10 GB for 150 blobless clones plus checkouts, 5 GB for models, 5 GB for da
 | 8 GB VRAM, 16 GB RAM | NFR-08, NFR-09, Section 7, Appendix B | D-09, D-10, D-17, D-27, D-29 |
 | Windows machine | C-8, Section 3.6 | D-20, D-28, D-29 |
 | No API keys; fine-tune an open model | Section 7 | D-08, D-09, D-12, D-13 |
-| Five-level hierarchy, supervisor with several teams | FR-02 to FR-04, FR-50 | D-03, D-05 |
-| Scope rules | FR-50 to FR-54, NFR-01 | D-05, D-06, D-16 |
+| Five-level hierarchy, supervisor with several teams | FR-02 to FR-04, FR-50 | D-03, D-05, D-30, D-32 |
+| Scope rules | FR-50 to FR-54, NFR-01 | D-05, D-06, D-16, D-31, D-33 |
 | Public repos only | FR-06, FR-10 | D-01, D-02 |
 | Profiles linked to hierarchy | FR-04, FR-05, FR-08 | D-04 |
 | Required demo questions | FR-32 to FR-37, Appendix A | D-26, D-23 |

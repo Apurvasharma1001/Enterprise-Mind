@@ -52,17 +52,23 @@ enterprisemind/
         auth.py  users.py  hierarchy.py  projects.py  repositories.py
         ask.py  graph.py  webhooks.py  sync_events.py  health.py
         dependencies.py         per-request database session, Redis client and settings
+        field_types.py          Pydantic types for names, emails and GitHub usernames
+        edit_errors.py          404, 403 and 409 replies for refused hierarchy edits
       auth/
         passwords.py            Argon2id hashing
         login.py                email and password check
         tokens.py               JWT create/verify
         refresh_tokens.py       single-use refresh tokens stored in Redis
         access_scope.py         AccessScope and the Access Guard
+        edit_rights.py          which roles may change which positions (FR-54)
         dependencies.py         FastAPI dependencies (current_user, scope)
       db/
         session.py
         models/                 SQLAlchemy models, one file per aggregate
         repositories/           query functions, all scope-aware
+          hierarchy.py          scoped reads of departments, teams and people
+          hierarchy_edits.py    department and team edits, and the shared lookups
+          user_edits.py         adding and changing people
       github/
         client.py               REST client with rate-limit handling
         cloner.py               blobless clone, fetch, diff

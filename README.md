@@ -69,4 +69,6 @@ The API answers at http://localhost:8000/api/health.
 
 To try signing in, open http://localhost:8000/docs and run `POST /api/auth/login` with a demo email, such as `rohan.das@technova.test`, and the demo password. Press Authorize, paste the `access_token` from the reply, and run `GET /api/me`. The access token lasts 15 minutes; `POST /api/auth/refresh` swaps the refresh token for a new pair.
 
+The same page edits the hierarchy with `POST` and `PATCH` on `/api/departments`, `/api/teams` and `/api/users`. Each person can change only what their role manages: the Org Manager (`meera.krishnan@technova.test`) everything, a department head their department's teams, supervisors and members, and a supervisor the members of their teams (SRS D-33). Someone added this way has no password until `uv run python -m scripts.set_demo_passwords` runs again.
+
 The integration tests need PostgreSQL and Redis running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept.
