@@ -8,43 +8,15 @@ import asyncio
 import tomllib
 from collections import Counter
 from pathlib import Path
-from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.field_types import Email, GitHubUsername, Name
 from app.config import Settings
 from app.db.models import Department, Organization, Role, Team, User
-from app.db.models.base import NAME_MAX_LENGTH
-from app.db.models.user import EMAIL_MAX_LENGTH, GITHUB_USERNAME_MAX_LENGTH
 from app.db.session import create_database_engine, create_session_factory
-
-Name = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH)
-]
-# Lower case, as the users table stores it. The pattern only rejects values that are plainly
-# not addresses; it does not try to validate every rule of the email format.
-Email = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        to_lower=True,
-        max_length=EMAIL_MAX_LENGTH,
-        pattern=r"^[^@\s]+@[^@\s]+$",
-    ),
-]
-# GitHub allows letters, digits and single hyphens, with no hyphen at the start or end. Pydantic
-# checks the pattern before lowering the case, so the pattern accepts capitals.
-GitHubUsername = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        to_lower=True,
-        max_length=GITHUB_USERNAME_MAX_LENGTH,
-        pattern=r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
-    ),
-]
 
 
 class SeedFileInvalid(Exception):
@@ -163,7 +135,8 @@ async def insert_department(
     head = build_user(department_seed.head, Role.DEPARTMENT_HEAD, department_id=department.id)
     session.add(head)
     supervisors = {
-        person.email: build_user(person, Role.SUPERVISOR) for person in department_seed.supervisors
+        person.email: build_user(person, Role.SUPERVISOR, department_id=department.id)
+        for person in department_seed.supervisors
     }
     session.add_all(supervisors.values())
     # Each flush sends the pending rows to the database, which gives them their ids.

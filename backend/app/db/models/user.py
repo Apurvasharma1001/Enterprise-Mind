@@ -1,6 +1,17 @@
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Identity, String, Text, true
+from sqlalchemy import (
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models.base import NAME_MAX_LENGTH, Base
@@ -9,13 +20,17 @@ from app.db.models.base import NAME_MAX_LENGTH, Base
 EMAIL_MAX_LENGTH = 254
 GITHUB_USERNAME_MAX_LENGTH = 39
 
-# A member sits in a team and a department head in a department. Supervisors (whose teams are
-# found through teams.supervisor_id) and the Org Manager (who covers everything) have neither.
+# A member sits in a team. A department head and a supervisor belong to a department; a
+# supervisor's teams are found through teams.supervisor_id. The Org Manager has neither.
 POSITION_MATCHES_ROLE = (
     "(role = 'member' AND team_id IS NOT NULL AND department_id IS NULL)"
-    " OR (role = 'department_head' AND department_id IS NOT NULL AND team_id IS NULL)"
-    " OR (role IN ('org_manager', 'supervisor') AND team_id IS NULL AND department_id IS NULL)"
+    " OR (role IN ('department_head', 'supervisor') AND department_id IS NOT NULL"
+    " AND team_id IS NULL)"
+    " OR (role = 'org_manager' AND team_id IS NULL AND department_id IS NULL)"
 )
+# A deactivated head keeps their department_id, so only active heads count when the department
+# gets a new head.
+ACTIVE_DEPARTMENT_HEAD = "role = 'department_head' AND is_active"
 
 
 class Role(StrEnum):
@@ -35,6 +50,14 @@ class User(Base):
         CheckConstraint(
             "github_username = lower(github_username)", name="github_username_lowercase"
         ),
+        Index(
+            "uq_users_active_department_head",
+            "department_id",
+            unique=True,
+            postgresql_where=text(ACTIVE_DEPARTMENT_HEAD),
+        ),
+        # Teams refer to their supervisor by this pair (see Team), which needs it to be unique.
+        UniqueConstraint("id", "department_id"),
     )
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
@@ -52,8 +75,7 @@ class User(Base):
         )
     )
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id"))
-    # Only department heads have a department_id, so a unique one means one head per department.
-    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"), unique=True)
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
     github_username: Mapped[str | None] = mapped_column(
         String(GITHUB_USERNAME_MAX_LENGTH), unique=True
     )

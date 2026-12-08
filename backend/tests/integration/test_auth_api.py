@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import pytest
 from httpx import AsyncClient, Response
 from redis.asyncio import Redis
@@ -6,11 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.passwords import hash_password
 from app.auth.refresh_tokens import issue_refresh_token
-from app.auth.tokens import create_access_token
-from app.config import get_settings
 from app.db.models import Team, User
 
 pytestmark = pytest.mark.anyio
+
+AuthHeader = Callable[[User], dict[str, str]]
 
 ROHAN_EMAIL = "rohan.das@technova.test"
 PASSWORD = "correct horse battery staple"
@@ -24,11 +26,6 @@ async def give_password(session: AsyncSession, user: User) -> None:
 async def deactivate(session: AsyncSession, user: User) -> None:
     user.is_active = False
     await session.flush()
-
-
-def bearer_header(user: User) -> dict[str, str]:
-    token = create_access_token(user.id, get_settings().jwt_secret_key.get_secret_value())
-    return {"Authorization": f"Bearer {token}"}
 
 
 async def log_in(client: AsyncClient, email: str, password: str) -> Response:
@@ -132,10 +129,13 @@ async def test_me_needs_a_valid_access_token(client: AsyncClient) -> None:
 
 
 async def test_access_token_stops_working_when_the_user_is_deactivated(
-    client: AsyncClient, session: AsyncSession, demo_users: dict[str, User]
+    client: AsyncClient,
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    auth_header: AuthHeader,
 ) -> None:
     rohan = demo_users["Rohan"]
-    headers = bearer_header(rohan)
+    headers = auth_header(rohan)
     await deactivate(session, rohan)
 
     response = await client.get("/api/me", headers=headers)
@@ -144,9 +144,12 @@ async def test_access_token_stops_working_when_the_user_is_deactivated(
 
 
 async def test_me_shows_the_user_and_their_scope(
-    client: AsyncClient, session: AsyncSession, demo_users: dict[str, User]
+    client: AsyncClient,
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    auth_header: AuthHeader,
 ) -> None:
-    response = await client.get("/api/me", headers=bearer_header(demo_users["Kavya"]))
+    response = await client.get("/api/me", headers=auth_header(demo_users["Kavya"]))
 
     body = response.json()
     assert body["user"]["role"] == "supervisor"
@@ -158,9 +161,9 @@ async def test_me_shows_the_user_and_their_scope(
 
 
 async def test_member_reads_only_their_part_of_the_hierarchy(
-    client: AsyncClient, demo_users: dict[str, User]
+    client: AsyncClient, demo_users: dict[str, User], auth_header: AuthHeader
 ) -> None:
-    headers = bearer_header(demo_users["Rohan"])
+    headers = auth_header(demo_users["Rohan"])
 
     teams = await client.get("/api/teams", headers=headers)
     departments = await client.get("/api/departments", headers=headers)

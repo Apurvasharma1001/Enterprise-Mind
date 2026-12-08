@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -12,8 +12,9 @@ from sqlalchemy import URL, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.api.dependencies import get_redis, get_session
-from app.config import Settings
-from app.db.models import User
+from app.auth.tokens import create_access_token
+from app.config import Settings, get_settings
+from app.db.models import Department, Team, User
 from app.db.session import build_database_url
 from app.main import create_app
 from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
@@ -63,8 +64,9 @@ async def session(migrated_database_url: URL) -> AsyncIterator[AsyncSession]:
     async with engine.connect() as connection:
         transaction = await connection.begin()
         # Commits inside a test only release a savepoint, so the rollback below undoes everything.
+        # Objects keep their values after a commit, as in the app's sessions (app/db/session.py).
         async with AsyncSession(
-            bind=connection, join_transaction_mode="create_savepoint"
+            bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False
         ) as session:
             yield session
         await transaction.rollback()
@@ -77,6 +79,32 @@ async def demo_users(session: AsyncSession) -> dict[str, User]:
     await insert_hierarchy(session, read_hierarchy(DEMO_SEED_FILE))
     users = await session.scalars(select(User))
     return {user.full_name.split()[0]: user for user in users}
+
+
+@pytest.fixture
+async def demo_teams(session: AsyncSession, demo_users: dict[str, User]) -> dict[str, Team]:
+    """The demo hierarchy's teams by name; demo_users loads the hierarchy first."""
+    return {team.name: team for team in await session.scalars(select(Team))}
+
+
+@pytest.fixture
+async def demo_departments(
+    session: AsyncSession, demo_users: dict[str, User]
+) -> dict[str, Department]:
+    """The demo hierarchy's departments by name; demo_users loads the hierarchy first."""
+    departments = await session.scalars(select(Department))
+    return {department.name: department for department in departments}
+
+
+@pytest.fixture
+def auth_header() -> Callable[[User], dict[str, str]]:
+    """Return a function that builds a user's Authorization header, as if they had signed in."""
+    secret_key = get_settings().jwt_secret_key.get_secret_value()
+
+    def build_auth_header(user: User) -> dict[str, str]:
+        return {"Authorization": f"Bearer {create_access_token(user.id, secret_key)}"}
+
+    return build_auth_header
 
 
 @pytest.fixture

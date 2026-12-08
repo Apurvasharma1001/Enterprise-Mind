@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.access_scope import resolve_access_scope
-from app.db.models import Department, Team, User
+from app.db.models import Department, Role, Team, User
 
 pytestmark = pytest.mark.anyio
 
@@ -52,6 +52,24 @@ async def test_supervisor_scope_leaves_out_another_supervisors_team(
 
     assert teams == {"Analytics"}
     assert departments == {"Data Science"}
+
+
+async def test_supervisor_without_a_team_has_only_their_department_in_scope(
+    session: AsyncSession, demo_users: dict[str, User]
+) -> None:
+    supervisor = User(
+        email="dev.patel@technova.test",
+        full_name="Dev Patel",
+        role=Role.SUPERVISOR,
+        department_id=demo_users["Arjun"].department_id,
+    )
+    session.add(supervisor)
+    await session.flush()
+
+    teams, departments = await scope_names(session, supervisor)
+
+    assert teams == set()
+    assert departments == {"Engineering"}
 
 
 async def test_member_scope_is_their_own_team(

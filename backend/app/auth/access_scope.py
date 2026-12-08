@@ -40,7 +40,7 @@ async def resolve_access_scope(session: AsyncSession, user: User) -> AccessScope
             department_query = select(Department.id).where(Department.id == user.department_id)
         case Role.SUPERVISOR:
             team_query = select(Team.id).where(Team.supervisor_id == user.id)
-            department_query = select(Team.department_id).where(Team.supervisor_id == user.id)
+            department_query = select(Department.id).where(Department.id == user.department_id)
         case Role.MEMBER:
             team_query = select(Team.id).where(Team.id == user.team_id)
             department_query = select(Team.department_id).where(Team.id == user.team_id)
