@@ -104,6 +104,12 @@ enterprisemind/
     tests/
       unit/
       integration/
+    scripts/                    run from backend/ with: uv run python -m scripts.<name>
+      seed_hierarchy.py
+      seed_demo_repos.py
+  data/
+    seed/
+      hierarchy.toml            demo organization for the seed script
   model_service/                embeddings + reranker (FastAPI, PyTorch)
   frontend/                     Next.js App Router, TypeScript
     app/
@@ -120,16 +126,13 @@ enterprisemind/
     run_benchmark.py
     run_leakage_tests.py
     run_ablation.py
-  scripts/
-    seed_hierarchy.py
-    seed_demo_repos.py
 ```
 
 Put new code where it belongs in this layout. Ask before adding a new top-level folder.
 
 ## Tech stack and versions
 
-- Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, LangGraph, aiokafka, neo4j driver, qdrant-client, redis-py, httpx.
+- Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async, asyncpg driver), Alembic, LangGraph, aiokafka, neo4j driver, qdrant-client, redis-py, httpx.
 - PostgreSQL 16, Neo4j 5 Community, Qdrant, Redis 7, Apache Kafka in KRaft mode (single broker).
 - Ollama as the native Windows app, model `enterprisemind:4b` (base `qwen3:4b-instruct-2507-q4_K_M` until the fine-tune is ready).
 - Model service: sentence-transformers / FlagEmbedding with `BAAI/bge-base-en-v1.5` and `BAAI/bge-reranker-base`.
@@ -152,7 +155,7 @@ cd backend && uv run ruff check . && uv run ruff format .
 cd backend && uv run mypy
 cd frontend && npm run dev
 cd frontend && npm run lint
-uv run python scripts/seed_hierarchy.py data/seed/hierarchy.yaml
+cd backend && uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```

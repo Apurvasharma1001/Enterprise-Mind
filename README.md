@@ -38,6 +38,16 @@ All five services should show `healthy`. Neo4j Browser is at http://localhost:74
 
 PostgreSQL and Neo4j store their passwords when their volumes are first created. Changing `.env` later does not change them; either change the password inside the database or remove the volumes with `docker compose down -v`, which deletes all stored data.
 
+Create the tables and load the demo organization (12 people in 2 departments and 4 teams, from `data/seed/hierarchy.toml`):
+
+```bash
+cd backend
+uv run alembic upgrade head
+uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
+```
+
+The seed loads only into an empty database. To start again, run `uv run alembic downgrade base`, which deletes the tables and their data, and then both commands again.
+
 Run the backend and its checks:
 
 ```bash
@@ -50,3 +60,5 @@ uv run mypy
 ```
 
 The API answers at http://localhost:8000/api/health.
+
+The integration tests need PostgreSQL running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one.

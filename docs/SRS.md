@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Document | Software Requirements Specification (structure follows IEEE 830 / ISO/IEC/IEEE 29148) |
-| Version | 1.2 (D-09, D-15, D-17 and D-18 accepted) |
+| Version | 1.3 (D-30 added: hierarchy storage and seed file format) |
 | Date | 2026-12-08 |
 | Author | Apurva (B.Tech final-year major project, solo developer) |
 | Status | Draft for Phase 1 review |
@@ -270,7 +270,7 @@ Priority: **M** must, **S** should, **C** could.
 |---|---|---|---|
 | FR-01 | The system shall authenticate users with email and password and issue a signed JWT access token (short-lived) and refresh token. | M | P1 |
 | FR-02 | The Org Manager shall create and edit departments, teams, supervisors and members, and assign each member to exactly one team. | M | P1 |
-| FR-03 | The system shall support bulk-loading the hierarchy from a seed file (CSV or YAML) for the demo. | M | P1 |
+| FR-03 | The system shall support bulk-loading the hierarchy from a seed file (TOML) for the demo. | M | P1 |
 | FR-04 | Each user shall have a profile linked to their hierarchy position, showing name, role, team, department and their projects. | M | P1 |
 | FR-05 | A member shall add a project to their team and link one or more GitHub repository URLs to it. | M | P1 |
 | FR-06 | On linking, the system shall validate the URL, confirm through the GitHub API that the repository exists and is public, and reject private or invalid repositories with a clear message. | M | P1 |
@@ -371,10 +371,9 @@ Priority: **M** must, **S** should, **C** could.
 | Table | Key columns |
 |---|---|
 | `organizations` | id, name |
-| `departments` | id, org_id, name, head_user_id |
-| `teams` | id, department_id, name |
-| `team_supervisors` | team_id, user_id |
-| `users` | id, email, password_hash, full_name, role, team_id (nullable), department_id (nullable), github_username, is_active |
+| `departments` | id, organization_id, name |
+| `teams` | id, department_id, name, supervisor_id |
+| `users` | id, email, password_hash (nullable), full_name, role, team_id (nullable), department_id (nullable, unique), github_username, is_active |
 | `user_commit_identities` | user_id, email |
 | `projects` | id, team_id, name, description, declared_status, declared_progress, created_by |
 | `project_members` | project_id, user_id, project_role |
@@ -635,7 +634,7 @@ Full fine-tuning (T1 to T4) and evaluation of base vs fine-tuned; Verification A
 
 ## 11. Decisions log
 
-All decisions were recorded on 2026-12-07. "Accepted" means agreed in the project chat; "Proposed" means recommended in this document and awaiting the developer's confirmation.
+Decisions D-01 to D-29 were recorded on 2026-12-07; later ones carry their own date. "Accepted" means agreed in the project chat; "Proposed" means recommended in this document and awaiting the developer's confirmation.
 
 | ID | Date | Decision | Rationale | Alternatives rejected | Status |
 |---|---|---|---|---|---|
@@ -668,6 +667,7 @@ All decisions were recorded on 2026-12-07. "Accepted" means agreed in the projec
 | D-27 | 2026-12-07 | Model service runs embeddings on GPU during ingestion and may fall back to CPU at query time if VRAM is short (a single query embedding is fast on CPU). | Guarantees the LLM never spills to CPU. | Always GPU (risk of contention during ingestion + chat). | Proposed |
 | D-28 | 2026-12-07 | Run on Windows: data services and Kafka in Docker Desktop (WSL2 backend), Ollama as the native Windows app, model service in Docker with GPU access, fine-tuning in WSL2 Ubuntu, source code in the WSL2 file system (Section 3.6). | Windows is the developer's OS. Kafka is not supported natively on Windows; Unsloth and bitsandbytes are most reliable under WSL2; Ollama on Windows uses the GPU without passthrough; WSL2 file system avoids slow `/mnt/c` I/O. | Dual-boot Linux (setup time, not needed); everything native on Windows (Kafka unsupported, training libraries less reliable); vLLM (no Windows support). | Accepted |
 | D-29 | 2026-12-07 | Cap WSL2 at 8 GB RAM through `.wslconfig` and set per-container memory limits. | Docker Desktop otherwise grows to most of the 16 GB and starves Windows, Ollama and the browser. | No cap (instability during demo). | Proposed |
+| D-30 | 2026-12-08 | Hierarchy storage: every team has exactly one supervisor, stored as `teams.supervisor_id` (NOT NULL). A department's head is the user whose `department_id` points to it (unique, so at most one). A CHECK constraint ties each role to its position: a member has a team, a department head has a department, supervisors and the Org Manager have neither. The database holds one organization, so the Org Manager's scope is every team. The hierarchy seed file is TOML. | One supervisor per team is the developer's rule, and a column lets the database enforce it. Storing each link once means two copies cannot disagree. TOML is read by `tomllib` in the standard library and nests departments, teams and people. | `team_supervisors` link table (allows several supervisors per team); `departments.head_user_id` beside `users.department_id` (two copies of one link); YAML (needs PyYAML); CSV (flat rows, no nesting). | Accepted (2026-12-08) |
 
 ---
 
