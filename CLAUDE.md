@@ -51,16 +51,16 @@ enterprisemind/
       api/                      HTTP routes, one file per resource
         auth.py  users.py  hierarchy.py  projects.py  repositories.py
         ask.py  graph.py  webhooks.py  sync_events.py  health.py
-        dependencies.py         per-request database session, Redis client and settings
-        field_types.py          Pydantic types for names, emails and GitHub usernames
-        edit_errors.py          404, 403 and 409 replies for refused hierarchy edits
+        dependencies.py         per-request database session, Redis, settings and GitHub client
+        field_types.py          Pydantic types for names, emails, GitHub usernames and more
+        error_replies.py        JSON replies for refused edits and failed GitHub requests
       auth/
         passwords.py            Argon2id hashing
         login.py                email and password check
         tokens.py               JWT create/verify
         refresh_tokens.py       single-use refresh tokens stored in Redis
         access_scope.py         AccessScope and the Access Guard
-        edit_rights.py          which roles may change which positions (FR-54)
+        edit_rights.py          which roles may change which positions and projects (FR-54)
         dependencies.py         FastAPI dependencies (current_user, scope)
       db/
         session.py
@@ -69,6 +69,9 @@ enterprisemind/
           hierarchy.py          scoped reads of departments, teams and people
           hierarchy_edits.py    department and team edits, and the shared lookups
           user_edits.py         adding and changing people
+          projects.py           scoped reads of projects, their members and repositories
+          project_edits.py      adding and changing projects and their members
+          repository_links.py   linking GitHub repositories to projects and unlinking them
       github/
         client.py               REST client with rate-limit handling
         cloner.py               blobless clone, fetch, diff
@@ -116,6 +119,7 @@ enterprisemind/
     tests/
       unit/
       integration/
+      github_replies.py         GitHub REST replies and a fake GitHub for the tests
     scripts/                    run from backend/ with: uv run python -m scripts.<name>
       seed_hierarchy.py
       set_demo_passwords.py
