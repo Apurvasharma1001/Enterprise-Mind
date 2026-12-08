@@ -1,10 +1,14 @@
+from functools import cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Docker Compose reads the same file, so it sits at the repository root.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+# RFC 7518 (section 3.2) asks for an HS256 key at least as long as the hash it feeds: 32 bytes.
+JWT_SECRET_KEY_MIN_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -22,3 +26,20 @@ class Settings(BaseSettings):
     qdrant_url: str
     redis_url: str
     kafka_bootstrap_servers: str
+
+    jwt_secret_key: SecretStr
+    # Only scripts/set_demo_passwords.py reads this, so the API starts without it.
+    demo_user_password: SecretStr | None = None
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def check_jwt_secret_key_length(cls, jwt_secret_key: SecretStr) -> SecretStr:
+        if len(jwt_secret_key.get_secret_value()) < JWT_SECRET_KEY_MIN_LENGTH:
+            raise ValueError(f"must be at least {JWT_SECRET_KEY_MIN_LENGTH} characters long")
+        return jwt_secret_key
+
+
+@cache
+def get_settings() -> Settings:
+    # Read .env once; every request then reuses the same settings.
+    return Settings()

@@ -11,7 +11,7 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     services:
-      # The same database name, user and password as .env.example, which the job copies to .env.
+      # The same database name, user and password as .env.example, which the job turns into .env.
       postgres:
         image: postgres:16.16-alpine
         env:
@@ -25,6 +25,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7.4.12-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -33,7 +42,8 @@ jobs:
       - uses: astral-sh/setup-uv@v10
         with:
           working-directory: backend
-      - run: cp ../.env.example ../.env
+      # The settings reject the placeholder JWT_SECRET_KEY in .env.example, so CI makes a real key.
+      - run: sed "s/^JWT_SECRET_KEY=.*/JWT_SECRET_KEY=$(openssl rand -hex 32)/" ../.env.example > ../.env
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .

@@ -1,17 +1,27 @@
 import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import URL, text
+from httpx import ASGITransport, AsyncClient
+from redis.asyncio import Redis
+from sqlalchemy import URL, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from app.api.dependencies import get_redis, get_session
 from app.config import Settings
+from app.db.models import User
 from app.db.session import build_database_url
+from app.main import create_app
+from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
+DEMO_SEED_FILE = Path(__file__).resolve().parents[3] / "data" / "seed" / "hierarchy.toml"
+# Tests use their own Redis database and empty it, so a running server's refresh tokens survive.
+TEST_REDIS_DATABASE = 15
 
 
 def build_alembic_config(database_url: URL) -> Config:
@@ -48,12 +58,6 @@ def alembic_config(migrated_database_url: URL) -> Config:
 
 
 @pytest.fixture
-def anyio_backend() -> str:
-    # asyncpg works only with asyncio.
-    return "asyncio"
-
-
-@pytest.fixture
 async def session(migrated_database_url: URL) -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(migrated_database_url)
     async with engine.connect() as connection:
@@ -65,3 +69,31 @@ async def session(migrated_database_url: URL) -> AsyncIterator[AsyncSession]:
             yield session
         await transaction.rollback()
     await engine.dispose()
+
+
+@pytest.fixture
+async def demo_users(session: AsyncSession) -> dict[str, User]:
+    """Load the demo hierarchy from data/seed/hierarchy.toml and return its users by first name."""
+    await insert_hierarchy(session, read_hierarchy(DEMO_SEED_FILE))
+    users = await session.scalars(select(User))
+    return {user.full_name.split()[0]: user for user in users}
+
+
+@pytest.fixture
+async def redis() -> AsyncIterator[Redis]:
+    redis_url = urlsplit(Settings().redis_url)._replace(path=f"/{TEST_REDIS_DATABASE}").geturl()
+    redis_client = Redis.from_url(redis_url)
+    await redis_client.flushdb()
+    yield redis_client
+    await redis_client.flushdb()
+    await redis_client.aclose()
+
+
+@pytest.fixture
+async def client(session: AsyncSession, redis: Redis) -> AsyncIterator[AsyncClient]:
+    """An HTTP client for the app, whose requests use the test's database session and Redis."""
+    app = create_app()
+    app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_redis] = lambda: redis
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client

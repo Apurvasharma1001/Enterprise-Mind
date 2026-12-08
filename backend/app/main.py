@@ -1,11 +1,31 @@
-from fastapi import FastAPI
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from app.api import health
+from fastapi import FastAPI
+from redis.asyncio import Redis
+
+from app.api import auth, health, hierarchy, users
+from app.config import get_settings
+from app.db.session import create_database_engine, create_session_factory
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # The database engine and the Redis client live as long as the app, and each request
+    # borrows a connection from their pools.
+    settings = get_settings()
+    engine = create_database_engine(settings)
+    app.state.session_factory = create_session_factory(engine)
+    app.state.redis = Redis.from_url(settings.redis_url)
+    yield
+    await app.state.redis.aclose()
+    await engine.dispose()
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="EnterpriseMind")
-    app.include_router(health.router, prefix="/api")
+    app = FastAPI(title="EnterpriseMind", lifespan=lifespan)
+    for router in (health.router, auth.router, users.router, hierarchy.router):
+        app.include_router(router, prefix="/api")
     return app
 
 

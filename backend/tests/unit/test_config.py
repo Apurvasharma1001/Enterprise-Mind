@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
+
 from app.config import Settings
 
 ENV_EXAMPLE = Path(__file__).resolve().parents[3] / ".env.example"
@@ -14,3 +17,8 @@ def test_env_example_lists_every_setting() -> None:
     setting_names = {name.upper() for name in Settings.model_fields}
 
     assert read_variable_names(ENV_EXAMPLE) == setting_names
+
+
+def test_short_jwt_secret_key_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="at least 32 characters"):
+        Settings(jwt_secret_key="change-me")
