@@ -10,6 +10,21 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    services:
+      # The same database name, user and password as .env.example, which the job copies to .env.
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_DB: enterprisemind
+          POSTGRES_USER: enterprisemind
+          POSTGRES_PASSWORD: change-me
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username enterprisemind --dbname enterprisemind"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -18,6 +33,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10
         with:
           working-directory: backend
+      - run: cp ../.env.example ../.env
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .

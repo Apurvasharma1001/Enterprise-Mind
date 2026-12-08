@@ -1,0 +1,57 @@
+# Demo hierarchy at the Phase 1 scale of D-18: 12 users in 2 departments and 4 teams.
+# Each department lists its head, its supervisors and its teams; a team names its supervisor by email.
+#
+# The people are made up, and .test is a reserved domain, so no address here reaches a real mailbox.
+# GitHub usernames are left out on purpose: made-up ones could belong to real accounts.
+#
+# Load it from the backend folder: uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
+
+[organization]
+name = "TechNova"
+manager = { full_name = "Meera Krishnan", email = "meera.krishnan@technova.test" }
+
+[[departments]]
+name = "Engineering"
+head = { full_name = "Arjun Mehta", email = "arjun.mehta@technova.test" }
+supervisors = [
+    { full_name = "Kavya Iyer", email = "kavya.iyer@technova.test" },
+]
+
+# Kavya Iyer supervises both Engineering teams, the case where a supervisor sees two teams.
+[[departments.teams]]
+name = "Platform"
+supervisor = "kavya.iyer@technova.test"
+members = [
+    { full_name = "Rohan Das", email = "rohan.das@technova.test" },
+    { full_name = "Aditi Rao", email = "aditi.rao@technova.test" },
+]
+
+[[departments.teams]]
+name = "Payments"
+supervisor = "kavya.iyer@technova.test"
+members = [
+    { full_name = "Vikram Singh", email = "vikram.singh@technova.test" },
+    { full_name = "Priya Nair", email = "priya.nair@technova.test" },
+]
+
+[[departments]]
+name = "Data Science"
+head = { full_name = "Nisha Kapoor", email = "nisha.kapoor@technova.test" }
+supervisors = [
+    { full_name = "Rahul Verma", email = "rahul.verma@technova.test" },
+    { full_name = "Sneha Pillai", email = "sneha.pillai@technova.test" },
+]
+
+[[departments.teams]]
+name = "Analytics"
+supervisor = "rahul.verma@technova.test"
+members = [
+    { full_name = "Karan Malhotra", email = "karan.malhotra@technova.test" },
+]
+
+[[departments.teams]]
+name = "Machine Learning"
+supervisor = "sneha.pillai@technova.test"
+members = [
+    { full_name = "Ananya Gupta", email = "ananya.gupta@technova.test" },
+]

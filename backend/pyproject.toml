@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "EnterpriseMind API, agent workflow and ingestion workers"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi>=0.165.2",
     "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.56.0",
 ]
 
@@ -22,9 +25,15 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "ASYNC", "RUF"]
+# CLAUDE.md names exceptions after what happened, such as RepositoryNotFound, without an Error suffix.
+ignore = ["N818"]
+
+[tool.ruff.lint.isort]
+# backend/alembic/ holds the migrations; an "alembic" import still means the installed package.
+known-third-party = ["alembic"]
 
 [tool.mypy]
-files = ["app", "tests"]
+files = ["app", "tests", "scripts"]
 plugins = ["pydantic.mypy"]
 warn_unused_ignores = true
 
