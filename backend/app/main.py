@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from app.api import auth, health, hierarchy, users
+from app.api.edit_errors import add_edit_error_replies
 from app.config import get_settings
 from app.db.session import create_database_engine, create_session_factory
 
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="EnterpriseMind", lifespan=lifespan)
     for router in (health.router, auth.router, users.router, hierarchy.router):
         app.include_router(router, prefix="/api")
+    add_edit_error_replies(app)
     return app
 
 
