@@ -120,6 +120,35 @@ def test_duplicate_github_username_is_reported_whatever_its_case() -> None:
     assert problems_in(hierarchy_content(engineering)) == ["duplicate GitHub username: asha-dev"]
 
 
+def test_commit_email_listed_for_two_people_is_reported() -> None:
+    engineering = department("Engineering", "eng")
+    engineering["head"]["commit_emails"] = ["Shared@Example.test"]
+    engineering["teams"][0]["members"][0]["commit_emails"] = ["shared@example.test"]
+
+    assert problems_in(hierarchy_content(engineering)) == [
+        "duplicate commit email: shared@example.test"
+    ]
+
+
+def test_commit_email_that_is_another_persons_sign_in_email_is_reported() -> None:
+    engineering = department("Engineering", "eng")
+    engineering["head"]["commit_emails"] = ["eng-head@example.test"]
+    engineering["teams"][0]["members"][0]["commit_emails"] = ["eng-supervisor@example.test"]
+
+    assert problems_in(hierarchy_content(engineering)) == [
+        "commit email eng-supervisor@example.test of eng-member@example.test"
+        " is another person's sign-in email"
+    ]
+
+
+def test_commit_email_that_is_not_an_address_is_rejected() -> None:
+    engineering = department("Engineering", "eng")
+    engineering["head"]["commit_emails"] = ["eng head"]
+
+    with pytest.raises(ValidationError, match="commit_emails"):
+        HierarchySeed.model_validate(hierarchy_content(engineering))
+
+
 def test_github_username_with_leading_hyphen_is_rejected() -> None:
     engineering = department("Engineering", "eng")
     engineering["head"]["github_username"] = "-asha"

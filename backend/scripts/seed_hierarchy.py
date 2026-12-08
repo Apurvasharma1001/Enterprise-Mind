@@ -13,9 +13,9 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.field_types import Email, GitHubUsername, Name
+from app.api.field_types import CommitEmails, Email, GitHubUsername, Name
 from app.config import Settings
-from app.db.models import Department, Organization, Role, Team, User
+from app.db.models import Department, Organization, Role, Team, User, UserCommitIdentity
 from app.db.session import create_database_engine, create_session_factory
 
 
@@ -36,6 +36,7 @@ class PersonSeed(SeedModel):
     full_name: Name
     email: Email
     github_username: GitHubUsername | None = None
+    commit_emails: CommitEmails = []
 
 
 class TeamSeed(SeedModel):
@@ -78,9 +79,12 @@ def find_problems(hierarchy: HierarchySeed) -> list[str]:
     """Find problems that involve several entries, such as a duplicate email address."""
     people = list_people(hierarchy)
     github_usernames = [person.github_username for person in people if person.github_username]
+    commit_emails = [email for person in people for email in person.commit_emails]
     problems = [
         *report_duplicates("email", [person.email for person in people]),
         *report_duplicates("GitHub username", github_usernames),
+        *report_duplicates("commit email", commit_emails),
+        *report_sign_in_emails_of_others(people),
         *report_duplicates("department", [department.name for department in hierarchy.departments]),
     ]
     for department in hierarchy.departments:
@@ -99,6 +103,17 @@ def find_problems(hierarchy: HierarchySeed) -> list[str]:
 
 def report_duplicates(label: str, values: list[str]) -> list[str]:
     return [f"duplicate {label}: {value}" for value, count in Counter(values).items() if count > 1]
+
+
+def report_sign_in_emails_of_others(people: list[PersonSeed]) -> list[str]:
+    # The rule PATCH /api/me applies: a sign-in email belongs to its owner.
+    sign_in_emails = {person.email for person in people}
+    return [
+        f"commit email {email} of {person.email} is another person's sign-in email"
+        for person in people
+        for email in person.commit_emails
+        if email in sign_in_emails and email != person.email
+    ]
 
 
 def list_people(hierarchy: HierarchySeed) -> list[PersonSeed]:
@@ -124,6 +139,7 @@ async def insert_hierarchy(session: AsyncSession, hierarchy: HierarchySeed) -> N
     for department_seed in hierarchy.departments:
         await insert_department(session, organization.id, department_seed)
     await session.flush()
+    await insert_commit_emails(session, list_people(hierarchy))
 
 
 async def insert_department(
@@ -149,6 +165,18 @@ async def insert_department(
         session.add_all(
             build_user(person, Role.MEMBER, team_id=team.id) for person in team_seed.members
         )
+
+
+async def insert_commit_emails(session: AsyncSession, people: list[PersonSeed]) -> None:
+    # Every person was inserted by now, so each has an id to link their addresses to.
+    rows = await session.execute(select(User.email, User.id))
+    user_ids = {email: user_id for email, user_id in rows}
+    session.add_all(
+        UserCommitIdentity(email=email, user_id=user_ids[person.email])
+        for person in people
+        for email in person.commit_emails
+    )
+    await session.flush()
 
 
 def build_user(

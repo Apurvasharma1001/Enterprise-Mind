@@ -3,18 +3,20 @@
 #
 # The people are made up, and .test is a reserved domain, so no address here reaches a real mailbox.
 # GitHub usernames are left out on purpose: made-up ones could belong to real accounts.
+# commit_emails lists the addresses a person writes commits with (FR-08). A sign-in email counts
+# only when it is listed there, so each person lists their work address.
 #
 # Load it from the backend folder: uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
 
 [organization]
 name = "TechNova"
-manager = { full_name = "Meera Krishnan", email = "meera.krishnan@technova.test" }
+manager = { full_name = "Meera Krishnan", email = "meera.krishnan@technova.test", commit_emails = ["meera.krishnan@technova.test"] }
 
 [[departments]]
 name = "Engineering"
-head = { full_name = "Arjun Mehta", email = "arjun.mehta@technova.test" }
+head = { full_name = "Arjun Mehta", email = "arjun.mehta@technova.test", commit_emails = ["arjun.mehta@technova.test"] }
 supervisors = [
-    { full_name = "Kavya Iyer", email = "kavya.iyer@technova.test" },
+    { full_name = "Kavya Iyer", email = "kavya.iyer@technova.test", commit_emails = ["kavya.iyer@technova.test"] },
 ]
 
 # Kavya Iyer supervises both Engineering teams, the case where a supervisor sees two teams.
@@ -22,36 +24,36 @@ supervisors = [
 name = "Platform"
 supervisor = "kavya.iyer@technova.test"
 members = [
-    { full_name = "Rohan Das", email = "rohan.das@technova.test" },
-    { full_name = "Aditi Rao", email = "aditi.rao@technova.test" },
+    { full_name = "Rohan Das", email = "rohan.das@technova.test", commit_emails = ["rohan.das@technova.test"] },
+    { full_name = "Aditi Rao", email = "aditi.rao@technova.test", commit_emails = ["aditi.rao@technova.test"] },
 ]
 
 [[departments.teams]]
 name = "Payments"
 supervisor = "kavya.iyer@technova.test"
 members = [
-    { full_name = "Vikram Singh", email = "vikram.singh@technova.test" },
-    { full_name = "Priya Nair", email = "priya.nair@technova.test" },
+    { full_name = "Vikram Singh", email = "vikram.singh@technova.test", commit_emails = ["vikram.singh@technova.test"] },
+    { full_name = "Priya Nair", email = "priya.nair@technova.test", commit_emails = ["priya.nair@technova.test"] },
 ]
 
 [[departments]]
 name = "Data Science"
-head = { full_name = "Nisha Kapoor", email = "nisha.kapoor@technova.test" }
+head = { full_name = "Nisha Kapoor", email = "nisha.kapoor@technova.test", commit_emails = ["nisha.kapoor@technova.test"] }
 supervisors = [
-    { full_name = "Rahul Verma", email = "rahul.verma@technova.test" },
-    { full_name = "Sneha Pillai", email = "sneha.pillai@technova.test" },
+    { full_name = "Rahul Verma", email = "rahul.verma@technova.test", commit_emails = ["rahul.verma@technova.test"] },
+    { full_name = "Sneha Pillai", email = "sneha.pillai@technova.test", commit_emails = ["sneha.pillai@technova.test"] },
 ]
 
 [[departments.teams]]
 name = "Analytics"
 supervisor = "rahul.verma@technova.test"
 members = [
-    { full_name = "Karan Malhotra", email = "karan.malhotra@technova.test" },
+    { full_name = "Karan Malhotra", email = "karan.malhotra@technova.test", commit_emails = ["karan.malhotra@technova.test"] },
 ]
 
 [[departments.teams]]
 name = "Machine Learning"
 supervisor = "sneha.pillai@technova.test"
 members = [
-    { full_name = "Ananya Gupta", email = "ananya.gupta@technova.test" },
+    { full_name = "Ananya Gupta", email = "ananya.gupta@technova.test", commit_emails = ["ananya.gupta@technova.test"] },
 ]
