@@ -32,14 +32,20 @@ class InventoryFile:
     last_author_email: str | None
 
 
-async def build_file_inventory(clone_path: Path, history: list[Commit]) -> list[InventoryFile]:
-    """List the clone's text files outside vendored folders, with language and last commit."""
+async def list_tracked_files(clone_path: Path) -> list[str]:
+    """List the regular files that git tracks in the clone, outside vendored and built paths."""
     stage_listing = await run_git("ls-files", "--stage", "-z", cwd=clone_path)
-    paths = [
+    return [
         path for path in list_regular_files(stage_listing) if not is_vendored_or_generated(path)
     ]
+
+
+async def build_file_inventory(
+    clone_path: Path, tracked_paths: list[str], history: list[Commit]
+) -> list[InventoryFile]:
+    """Keep the text files among the tracked paths, with their language and last commit."""
     # Opening thousands of files blocks, so a thread does it and the event loop stays free.
-    size_of_path = await asyncio.to_thread(measure_text_files, clone_path, paths)
+    size_of_path = await asyncio.to_thread(measure_text_files, clone_path, tracked_paths)
     last_commit_of_path = find_last_commits(history)
     return [
         build_inventory_file(path, size_bytes, last_commit_of_path.get(path))

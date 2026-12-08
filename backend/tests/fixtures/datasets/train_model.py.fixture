@@ -1,0 +1,17 @@
+"""Train the crop yield model on the cleaned data."""
+
+import pandas as pd
+from torchvision import datasets, transforms
+
+DATA_FOLDER = "data"
+
+crops = pd.read_csv("../data/crops.csv")
+rainfall = pd.read_excel(
+    r"C:\Users\student\Downloads\rainfall.xlsx", sheet_name="2024"
+)
+prices = pd.read_csv("https://example.org/open-data/mandi-prices.csv")
+for season in ["kharif", "rabi"]:
+    harvest = pd.read_parquet(f"{DATA_FOLDER}/{season}.parquet")
+
+digits = datasets.MNIST("data", train=True, download=True, transform=transforms.ToTensor())
+leaves = datasets.ImageFolder("data/leaf-images")

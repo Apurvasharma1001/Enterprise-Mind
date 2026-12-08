@@ -1,0 +1,34 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "# Crop recommendation\n",
+    "The data comes from https://www.kaggle.com/datasets/atharvaingle/crop-recommendation-dataset."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "!kaggle datasets download -d atharvaingle/crop-recommendation-dataset --unzip\n",
+    "import pandas as pd\n",
+    "\n",
+    "crops = pd.read_csv(\"Crop_recommendation.csv\")\n",
+    "crops.head()"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

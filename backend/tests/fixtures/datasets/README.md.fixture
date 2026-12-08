@@ -1,0 +1,17 @@
+# Crop yield prediction
+
+Predicts the crop yield of Indian districts from soil, rainfall and past harvests.
+
+## Data
+
+- Crop recommendation data from [Kaggle](https://www.kaggle.com/datasets/atharvaingle/crop-recommendation-dataset)
+- Soil reports from https://huggingface.co/datasets/example-lab/soil-reports, loaded with:
+
+```python
+from datasets import load_dataset
+
+reports = load_dataset("example-lab/soil-reports", split="train")
+extra = load_dataset("csv", data_files="data/extra.csv")
+```
+
+- Wine quality from the [UCI repository](https://archive.ics.uci.edu/dataset/186/wine+quality).

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Download the rainfall and crop production data into data/raw.
+set -euo pipefail
+
+kaggle datasets download rajanand/rainfall-in-india --path data/raw --unzip
+python - <<'PYTHON'
+import kagglehub
+print(kagglehub.dataset_download("Abhinand05/crop-production-in-india/versions/1"))
+PYTHON
