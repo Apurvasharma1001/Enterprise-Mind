@@ -69,6 +69,7 @@ enterprisemind/
           hierarchy.py          scoped reads of departments, teams and people
           hierarchy_edits.py    department and team edits, and the shared lookups
           user_edits.py         adding and changing people
+          profile_edits.py      a user's own GitHub username and commit emails (FR-08)
           projects.py           scoped reads of projects, their members and repositories
           project_edits.py      adding and changing projects and their members
           repository_links.py   linking GitHub repositories to projects and unlinking them
