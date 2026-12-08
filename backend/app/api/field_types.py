@@ -29,6 +29,10 @@ Email = Annotated[
         pattern=r"^[^@\s]+@[^@\s]+$",
     ),
 ]
+# Enough for a work address, a personal one and a few old ones; a longer list is more likely a
+# mistake, or an attempt to claim many addresses.
+MAX_COMMIT_EMAILS = 10
+CommitEmails = Annotated[list[Email], Field(max_length=MAX_COMMIT_EMAILS)]
 # The same rule as a repository owner's name. Pydantic checks the pattern before lowering the
 # case, so the pattern accepts capitals.
 GitHubUsername = Annotated[

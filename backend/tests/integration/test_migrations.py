@@ -20,6 +20,7 @@ TABLES = {
     "project_members",
     "repositories",
     "project_repositories",
+    "user_commit_identities",
 }
 # Written against the schema of revision 0001, in which a supervisor has no department.
 INSERT_SUPERVISOR_WITH_TEAM = """

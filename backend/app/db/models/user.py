@@ -70,3 +70,14 @@ class User(Base):
         String(GITHUB_USERNAME_MAX_LENGTH), unique=True
     )
     is_active: Mapped[bool] = mapped_column(server_default=true())
+
+
+class UserCommitIdentity(Base):
+    """An email address that a user writes commits with, registered on their profile (FR-08)."""
+
+    __tablename__ = "user_commit_identities"
+    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+
+    # The address is the key, so it belongs to one user and a commit never matches two people.
+    email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)

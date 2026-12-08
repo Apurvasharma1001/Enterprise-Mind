@@ -2,12 +2,14 @@ from typing import Self
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import DatabaseSession
-from app.api.field_types import Email, GitHubUsername, Name
+from app.api.field_types import CommitEmails, Email, GitHubUsername, Name
+from app.auth.access_scope import AccessScope
 from app.auth.dependencies import CurrentScope, CurrentUser
-from app.db.models import Role
-from app.db.repositories import user_edits
+from app.db.models import Role, User
+from app.db.repositories import profile_edits, user_edits
 from app.db.repositories.hierarchy import list_users
 
 router = APIRouter(tags=["users"])
@@ -34,6 +36,17 @@ class ScopeResponse(BaseModel):
 class MeResponse(BaseModel):
     user: UserResponse
     scope: ScopeResponse
+    # Here and not in UserResponse, so only the user themselves sees their commit emails.
+    commit_emails: list[str]
+
+
+class ProfileUpdate(BaseModel):
+    # A user's other details are changed by whoever manages them, through PATCH /users/{user_id}.
+    model_config = ConfigDict(extra="forbid")
+
+    github_username: GitHubUsername | None = None
+    # The list replaces the stored one, so an empty list removes every address.
+    commit_emails: CommitEmails = []
 
 
 class UserCreate(BaseModel):
@@ -92,12 +105,27 @@ def check_position_fits_role(role: Role, team_id: int | None, department_id: int
 
 
 @router.get("/me")
-async def read_me(user: CurrentUser, scope: CurrentScope) -> MeResponse:
+async def read_me(session: DatabaseSession, user: CurrentUser, scope: CurrentScope) -> MeResponse:
+    return await build_me_response(session, user, scope)
+
+
+@router.patch("/me")
+async def update_me(
+    profile_update: ProfileUpdate, session: DatabaseSession, user: CurrentUser, scope: CurrentScope
+) -> MeResponse:
+    changes = profile_update.model_dump(exclude_unset=True)
+    await profile_edits.update_profile(session, scope, changes)
+    await session.commit()
+    return await build_me_response(session, user, scope)
+
+
+async def build_me_response(session: AsyncSession, user: User, scope: AccessScope) -> MeResponse:
     return MeResponse(
         user=UserResponse.model_validate(user),
         scope=ScopeResponse(
             team_ids=sorted(scope.team_ids), department_ids=sorted(scope.department_ids)
         ),
+        commit_emails=await profile_edits.list_commit_emails(session, scope),
     )
 
 
