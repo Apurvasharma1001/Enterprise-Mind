@@ -75,13 +75,17 @@ enterprisemind/
       github/
         client.py               REST client with rate-limit handling
         cloner.py               blobless clone, fetch, diff
+        git_history.py          each commit's author, time and changed paths
         rate_limit.py           rate limit headers, the reserve, when to retry
         repository_facts.py     records read from the REST replies
         repository_url.py       owner and name from a pasted address
         webhook_signature.py
       analysis/                 Repository Analysis Agent
-        file_inventory.py
-        manifests/              one parser per manifest type
+        file_inventory.py       files to analyze, with language, size and last commit
+        languages.py            a file's language from its name
+        manifests/              one parser per manifest type; reader.py finds them
+        known_technologies.py   well-known frameworks, tools and databases
+        technologies.py         technologies from dependencies and GitHub's languages
         dataset_detector.py
         contributors.py
         completion_signals.py
@@ -225,7 +229,7 @@ The code is read by examiners who will ask Apurva to explain it. Write it the wa
 ### Tests
 
 - Every retrieval function has a test that proves it returns nothing out of scope, including a supervisor with two teams seeing both and nothing else.
-- Every manifest parser and the dataset detector have tests with small fixture files in `tests/fixtures/`.
+- Every manifest parser and the dataset detector have tests with small fixture files in `tests/fixtures/`. Manifest fixtures end in `.fixture` (`package.json.fixture`), so GitHub's dependency graph does not take them for this repository's manifests.
 - Test names describe behaviour: `test_member_cannot_see_other_team_project`.
 - No tests that only assert a mock was called.
 
