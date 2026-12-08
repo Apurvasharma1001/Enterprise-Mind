@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     demo_user_password: SecretStr | None = None
     # Only the GitHub client reads this, so the API starts without it.
     github_token: SecretStr | None = None
+    # A write token for the demo organization that only the demo scripts read (D-39); the app
+    # itself never writes to GitHub.
+    demo_github_token: SecretStr | None = None
 
     @field_validator("jwt_secret_key")
     @classmethod
