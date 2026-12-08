@@ -7,13 +7,14 @@ from pathlib import Path
 from app.github.cloner import run_git
 
 # %x1e and %x1f print the ASCII record and unit separators, which no SHA, timestamp or real
-# email address contains, so commits and their fields can be split apart on them.
-LOG_FORMAT = "--format=%x1e%H%x1f%ae%x1f%at"
+# name or email address contains, so commits and their fields can be split apart on them.
+LOG_FORMAT = "--format=%x1e%H%x1f%an%x1f%ae%x1f%at"
 
 
 @dataclass(frozen=True)
 class Commit:
     sha: str
+    author_name: str
     author_email: str
     authored_at: datetime
     # A merge commit lists no paths; its changes are listed under the commits it merged.
@@ -38,10 +39,10 @@ def parse_history(log_output: str) -> list[Commit]:
     commits = []
     for record in log_output.split("\x1e")[1:]:
         fields, _, path_list = record.partition("\0")
-        sha, author_email, authored_timestamp = fields.split("\x1f")
+        sha, author_name, author_email, authored_timestamp = fields.split("\x1f")
         # %at is a Unix timestamp, which reads the same for every commit, even one written
         # with a broken time zone.
         authored_at = datetime.fromtimestamp(int(authored_timestamp), UTC)
         paths = path_list.removeprefix("\n").split("\0")[:-1]
-        commits.append(Commit(sha, author_email, authored_at, paths))
+        commits.append(Commit(sha, author_name, author_email, authored_at, paths))
     return commits

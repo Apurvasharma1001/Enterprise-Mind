@@ -36,9 +36,16 @@ async def test_history_lists_each_commit_with_its_author_date_and_changed_paths(
 
     history = await read_history(repository)
 
-    assert [(commit.sha, commit.author_email, commit.paths) for commit in history] == [
-        (second_sha, "second@example.com", ["data/sales.csv", "monthly report.md"]),
-        (first_sha, "author@example.com", ["README.md", "data/sales.csv"]),
+    assert [
+        (commit.sha, commit.author_name, commit.author_email, commit.paths) for commit in history
+    ] == [
+        (
+            second_sha,
+            "Second Author",
+            "second@example.com",
+            ["data/sales.csv", "monthly report.md"],
+        ),
+        (first_sha, "Test Author", "author@example.com", ["README.md", "data/sales.csv"]),
     ]
     assert history[0].authored_at == datetime(2026, 1, 1, 21, 34, 5, tzinfo=UTC)
 
