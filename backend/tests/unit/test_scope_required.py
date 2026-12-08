@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.access_scope import ScopeRequired
-from app.db.models import Role
-from app.db.repositories import hierarchy_edits, user_edits
+from app.db.models import ProjectStatus, Role
+from app.db.repositories import hierarchy_edits, project_edits, user_edits
 from app.db.repositories.hierarchy import (
     get_department,
     get_team,
@@ -15,6 +15,12 @@ from app.db.repositories.hierarchy import (
     list_supervised_team_names,
     list_teams,
     list_users,
+)
+from app.db.repositories.projects import (
+    belongs_to_project,
+    get_project,
+    list_project_members,
+    list_projects,
 )
 
 pytestmark = pytest.mark.anyio
@@ -55,11 +61,31 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "update_user": lambda session: user_edits.update_user(
         session, NO_SCOPE, 1, {"full_name": "Dev Patel"}
     ),
+    "list_projects": lambda session: list_projects(session, NO_SCOPE),
+    "get_project": lambda session: get_project(session, NO_SCOPE, 1),
+    "list_project_members": lambda session: list_project_members(session, NO_SCOPE, 1),
+    "belongs_to_project": lambda session: belongs_to_project(session, NO_SCOPE, 1),
+    "create_project": lambda session: project_edits.create_project(
+        session,
+        NO_SCOPE,
+        team_id=1,
+        name="Search",
+        description=None,
+        declared_status=ProjectStatus.PLANNED,
+        declared_progress=None,
+    ),
+    "update_project": lambda session: project_edits.update_project(
+        session, NO_SCOPE, 1, {"name": "Search"}
+    ),
+    "add_project_member": lambda session: project_edits.add_project_member(session, NO_SCOPE, 1, 1),
+    "remove_project_member": lambda session: project_edits.remove_project_member(
+        session, NO_SCOPE, 1, 1
+    ),
 }
 
 
 @pytest.mark.parametrize("call", SCOPED_CALLS.values(), ids=SCOPED_CALLS.keys())
-async def test_hierarchy_reads_and_edits_refuse_to_run_without_a_scope(
+async def test_scoped_reads_and_edits_refuse_to_run_without_a_scope(
     call: Callable[[AsyncSession], Awaitable[object]],
 ) -> None:
     # The session has no database, so the call must stop before it would need one.

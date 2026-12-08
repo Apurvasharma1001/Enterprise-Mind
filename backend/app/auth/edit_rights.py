@@ -23,6 +23,14 @@ def can_manage_members(scope: AccessScope, team_id: int) -> bool:
     return scope.role is not Role.MEMBER and team_id in scope.team_ids
 
 
+def can_edit_project(scope: AccessScope, team_id: int, is_project_member: bool) -> bool:
+    """A member edits the projects they belong to; managers every project of a team in scope."""
+    # FR-09 lets a project's members and its managers change it; FR-54 keeps everyone else out.
+    if team_id not in scope.team_ids:
+        return False
+    return scope.role is not Role.MEMBER or is_project_member
+
+
 def can_manage_position(
     scope: AccessScope, role: Role, team_id: int | None, department_id: int | None
 ) -> bool:

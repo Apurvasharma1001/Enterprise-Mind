@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from app.api import auth, health, hierarchy, users
+from app.api import auth, health, hierarchy, projects, users
 from app.api.edit_errors import add_edit_error_replies
 from app.config import get_settings
 from app.db.session import create_database_engine, create_session_factory
@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="EnterpriseMind", lifespan=lifespan)
-    for router in (health.router, auth.router, users.router, hierarchy.router):
+    for router in (health.router, auth.router, users.router, hierarchy.router, projects.router):
         app.include_router(router, prefix="/api")
     add_edit_error_replies(app)
     return app

@@ -1,7 +1,7 @@
 import pytest
 
 from app.auth.access_scope import AccessScope
-from app.auth.edit_rights import can_manage_department, can_manage_position
+from app.auth.edit_rights import can_edit_project, can_manage_department, can_manage_position
 from app.db.models import Role
 
 # Made-up ids shaped like the demo hierarchy: Engineering holds Platform and Payments, and Data
@@ -76,3 +76,22 @@ def test_teams_belong_to_the_org_manager_and_the_head_of_their_department() -> N
     assert can_manage_department(ENGINEERING_HEAD, ENGINEERING)
     assert not can_manage_department(ENGINEERING_HEAD, DATA_SCIENCE)
     assert not can_manage_department(SUPERVISOR_OF_TWO_TEAMS, ENGINEERING)
+
+
+@pytest.mark.parametrize(
+    ("scope", "team_id", "is_project_member", "allowed"),
+    [
+        pytest.param(PLATFORM_MEMBER, PLATFORM, True, True, id="project-member"),
+        pytest.param(PLATFORM_MEMBER, PLATFORM, False, False, id="team-member-off-the-project"),
+        pytest.param(PLATFORM_MEMBER, PAYMENTS, True, False, id="member-of-another-team"),
+        pytest.param(SUPERVISOR_OF_TWO_TEAMS, PAYMENTS, False, True, id="supervisor"),
+        pytest.param(SUPERVISOR_OF_TWO_TEAMS, ANALYTICS, False, False, id="supervisor-other-team"),
+        pytest.param(ENGINEERING_HEAD, PLATFORM, False, True, id="head"),
+        pytest.param(ENGINEERING_HEAD, ANALYTICS, False, False, id="head-other-department"),
+        pytest.param(ORG_MANAGER, ANALYTICS, False, True, id="org-manager"),
+    ],
+)
+def test_projects_are_changed_by_their_members_and_their_team_managers(
+    scope: AccessScope, team_id: int, is_project_member: bool, allowed: bool
+) -> None:
+    assert can_edit_project(scope, team_id, is_project_member) is allowed

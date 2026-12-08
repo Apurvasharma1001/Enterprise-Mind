@@ -2,7 +2,6 @@ from enum import StrEnum
 
 from sqlalchemy import (
     CheckConstraint,
-    Enum,
     ForeignKey,
     Identity,
     Index,
@@ -14,7 +13,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.models.base import NAME_MAX_LENGTH, Base
+from app.db.models.base import NAME_MAX_LENGTH, Base, build_text_enum
 
 # The longest address SMTP accepts (RFC 5321).
 EMAIL_MAX_LENGTH = 254
@@ -64,16 +63,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH), unique=True)
     password_hash: Mapped[str | None] = mapped_column(Text)
     full_name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH))
-    # Text with a CHECK instead of a PostgreSQL enum type, which is hard to change in a migration.
-    role: Mapped[Role] = mapped_column(
-        Enum(
-            Role,
-            name="role",
-            native_enum=False,
-            create_constraint=True,
-            values_callable=lambda roles: [role.value for role in roles],
-        )
-    )
+    role: Mapped[Role] = mapped_column(build_text_enum(Role, "role"))
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id"))
     department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
     github_username: Mapped[str | None] = mapped_column(

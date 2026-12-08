@@ -17,6 +17,7 @@ from app.db.repositories.hierarchy_edits import (
     find_user,
     save,
 )
+from app.db.repositories.project_edits import leave_projects_of_other_teams
 
 NOT_ALLOWED_FOR_ROLE = {
     Role.MEMBER: (
@@ -71,6 +72,8 @@ async def update_user(
         await check_deactivation(session, scope, user)
     apply_user_changes(user, changes)
     await save(session)
+    if "role" in changes:
+        await leave_projects_of_other_teams(session, user)
     return user
 
 

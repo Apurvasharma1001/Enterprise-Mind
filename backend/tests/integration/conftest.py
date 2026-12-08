@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.api.dependencies import get_redis, get_session
 from app.auth.tokens import create_access_token
 from app.config import Settings, get_settings
-from app.db.models import Department, Team, User
+from app.db.models import Department, Project, ProjectMember, Team, User
 from app.db.session import build_database_url
 from app.main import create_app
 from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
@@ -94,6 +94,27 @@ async def demo_departments(
     """The demo hierarchy's departments by name; demo_users loads the hierarchy first."""
     departments = await session.scalars(select(Department))
     return {department.name: department for department in departments}
+
+
+@pytest.fixture
+async def demo_projects(
+    session: AsyncSession, demo_users: dict[str, User], demo_teams: dict[str, Team]
+) -> dict[str, Project]:
+    """A project in each of three teams, with one team member as its project member, by name."""
+    projects = {}
+    for team_name, project_name, member_name in (
+        ("Platform", "Deploy Pipeline", "Rohan"),
+        ("Payments", "Payment Gateway", "Vikram"),
+        ("Analytics", "Sales Dashboard", "Karan"),
+    ):
+        member = demo_users[member_name]
+        project = Project(team_id=demo_teams[team_name].id, name=project_name, created_by=member.id)
+        session.add(project)
+        await session.flush()
+        session.add(ProjectMember(project_id=project.id, user_id=member.id))
+        projects[project_name] = project
+    await session.flush()
+    return projects
 
 
 @pytest.fixture

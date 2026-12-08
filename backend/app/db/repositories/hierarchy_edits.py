@@ -32,6 +32,8 @@ CONFLICT_MESSAGES = {
     "uq_users_email": "A user with this email already exists",
     "uq_users_github_username": "A user with this GitHub username already exists",
     "uq_users_active_department_head": "This department already has an active head",
+    "uq_projects_team_id_name": "This team already has a project with this name",
+    "pk_project_members": "This person is already a member of the project",
 }
 
 

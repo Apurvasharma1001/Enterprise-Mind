@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db.models import Base
 
-HIERARCHY_TABLES = {"organizations", "departments", "teams", "users"}
+TABLES = {"organizations", "departments", "teams", "users", "projects", "project_members"}
 # Written against the schema of revision 0001, in which a supervisor has no department.
 INSERT_SUPERVISOR_WITH_TEAM = """
 WITH organization AS (
@@ -75,7 +75,7 @@ def test_downgrade_removes_the_tables_and_upgrade_restores_them(
     assert run_in_database(migrated_database_url, read_table_names) == set()
 
     command.upgrade(alembic_config, "head")
-    assert run_in_database(migrated_database_url, read_table_names) == HIERARCHY_TABLES
+    assert run_in_database(migrated_database_url, read_table_names) == TABLES
 
 
 def test_migrations_create_the_schema_the_models_describe(migrated_database_url: URL) -> None:

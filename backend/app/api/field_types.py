@@ -2,15 +2,22 @@
 
 from typing import Annotated
 
-from pydantic import StringConstraints
+from pydantic import Field, StringConstraints
 
 from app.db.models.base import NAME_MAX_LENGTH
+from app.db.models.project import DESCRIPTION_MAX_LENGTH
 from app.db.models.user import EMAIL_MAX_LENGTH, GITHUB_USERNAME_MAX_LENGTH
 from app.github.repository_url import GITHUB_LOGIN_PATTERN
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH)
 ]
+# A missing description is null, so an empty one is refused rather than stored as a second kind
+# of "none".
+Description = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DESCRIPTION_MAX_LENGTH)
+]
+Percentage = Annotated[int, Field(ge=0, le=100)]
 # Lower case, as the users table stores it. The pattern only rejects values that are plainly
 # not addresses; it does not try to validate every rule of the email format.
 Email = Annotated[

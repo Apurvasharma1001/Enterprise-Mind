@@ -1,4 +1,6 @@
-from sqlalchemy import MetaData
+from enum import StrEnum
+
+from sqlalchemy import Enum, MetaData
 from sqlalchemy.orm import DeclarativeBase
 
 NAME_MAX_LENGTH = 200
@@ -15,3 +17,15 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def build_text_enum(enum_type: type[StrEnum], name: str) -> Enum:
+    """A column type that stores the enum's values as text, with a CHECK that lists them."""
+    # Text with a CHECK instead of a PostgreSQL enum type, which is hard to change in a migration.
+    return Enum(
+        enum_type,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        values_callable=lambda members: [member.value for member in members],
+    )
