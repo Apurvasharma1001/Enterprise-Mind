@@ -63,19 +63,7 @@ class GitHubClient:
     """Reads repository facts from the GitHub REST API, stopping before the budget runs out."""
 
     def __init__(self, token: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self.http = httpx.AsyncClient(
-            base_url=API_URL,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "Authorization": f"Bearer {token}",
-                "User-Agent": USER_AGENT,
-                "X-GitHub-Api-Version": API_VERSION,
-            },
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            # GitHub redirects requests for a renamed or transferred repository to its new address.
-            follow_redirects=True,
-            transport=transport,
-        )
+        self.http = build_http_client(token, transport)
         self.rate_limit: RateLimit | None = None
 
     async def __aenter__(self) -> Self:
@@ -169,6 +157,25 @@ class GitHubClient:
         if response.is_error:
             raise GitHubRequestFailed(f"GitHub answered {response.status_code} for {response.url}")
         return response
+
+
+def build_http_client(
+    token: str, transport: httpx.AsyncBaseTransport | None = None
+) -> httpx.AsyncClient:
+    """An HTTP client for api.github.com that sends the token and the headers GitHub asks for."""
+    return httpx.AsyncClient(
+        base_url=API_URL,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "User-Agent": USER_AGENT,
+            "X-GitHub-Api-Version": API_VERSION,
+        },
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        # GitHub redirects requests for a renamed or transferred repository to its new address.
+        follow_redirects=True,
+        transport=transport,
+    )
 
 
 def read_public_details(
