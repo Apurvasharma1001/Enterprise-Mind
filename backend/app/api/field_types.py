@@ -6,6 +6,7 @@ from pydantic import StringConstraints
 
 from app.db.models.base import NAME_MAX_LENGTH
 from app.db.models.user import EMAIL_MAX_LENGTH, GITHUB_USERNAME_MAX_LENGTH
+from app.github.repository_url import GITHUB_LOGIN_PATTERN
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH)
@@ -21,14 +22,14 @@ Email = Annotated[
         pattern=r"^[^@\s]+@[^@\s]+$",
     ),
 ]
-# GitHub allows letters, digits and single hyphens, with no hyphen at the start or end. Pydantic
-# checks the pattern before lowering the case, so the pattern accepts capitals.
+# The same rule as a repository owner's name. Pydantic checks the pattern before lowering the
+# case, so the pattern accepts capitals.
 GitHubUsername = Annotated[
     str,
     StringConstraints(
         strip_whitespace=True,
         to_lower=True,
         max_length=GITHUB_USERNAME_MAX_LENGTH,
-        pattern=r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+        pattern=GITHUB_LOGIN_PATTERN,
     ),
 ]

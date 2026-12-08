@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     jwt_secret_key: SecretStr
     # Only scripts/set_demo_passwords.py reads this, so the API starts without it.
     demo_user_password: SecretStr | None = None
+    # Only the GitHub client reads this, so the API starts without it.
+    github_token: SecretStr | None = None
 
     @field_validator("jwt_secret_key")
     @classmethod
