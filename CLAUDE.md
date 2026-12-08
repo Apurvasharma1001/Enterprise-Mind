@@ -72,6 +72,9 @@ enterprisemind/
       github/
         client.py               REST client with rate-limit handling
         cloner.py               blobless clone, fetch, diff
+        rate_limit.py           rate limit headers, the reserve, when to retry
+        repository_facts.py     records read from the REST replies
+        repository_url.py       owner and name from a pasted address
         webhook_signature.py
       analysis/                 Repository Analysis Agent
         file_inventory.py

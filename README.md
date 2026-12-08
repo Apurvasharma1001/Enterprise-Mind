@@ -54,6 +54,8 @@ Give the demo users a password. Every user without one gets `DEMO_USER_PASSWORD`
 uv run python -m scripts.set_demo_passwords
 ```
 
+Reading repositories from GitHub needs a token. On GitHub, open Settings, Developer settings, Personal access tokens, Fine-grained tokens, and generate a token with an expiry date whose repository access is "Public repositories" (read-only). Put it in `.env` as `GITHUB_TOKEN`. The API starts without it; only the GitHub client needs it (SRS D-34).
+
 Run the backend and its checks:
 
 ```bash
@@ -71,4 +73,4 @@ To try signing in, open http://localhost:8000/docs and run `POST /api/auth/login
 
 The same page edits the hierarchy with `POST` and `PATCH` on `/api/departments`, `/api/teams` and `/api/users`. Each person can change only what their role manages: the Org Manager (`meera.krishnan@technova.test`) everything, a department head their department's teams, supervisors and members, and a supervisor the members of their teams (SRS D-33). Someone added this way has no password until `uv run python -m scripts.set_demo_passwords` runs again.
 
-The integration tests need PostgreSQL and Redis running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept.
+The integration tests need PostgreSQL and Redis running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. The cloner tests run git against a repository they create in a temporary folder; no test calls GitHub.
