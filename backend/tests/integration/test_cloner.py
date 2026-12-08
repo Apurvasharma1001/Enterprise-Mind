@@ -9,34 +9,25 @@ from app.github.cloner import (
     run_git,
     update_repository,
 )
+from tests.git_repositories import (
+    clone_url,
+    commit_all,
+    create_repository,
+    list_missing_objects,
+    write_file,
+)
 
 pytestmark = pytest.mark.anyio
-
-
-async def commit_all(repository_path: Path, message: str) -> None:
-    await run_git("add", "--all", cwd=repository_path)
-    await run_git("commit", "--message", message, cwd=repository_path)
 
 
 @pytest.fixture
 async def source(tmp_path: Path) -> Path:
     """A repository on the local disk that stands in for one on GitHub, with one commit."""
-    source_path = tmp_path / "source"
-    await run_git("init", "--initial-branch=main", str(source_path))
-    await run_git("config", "user.name", "Test Author", cwd=source_path)
-    await run_git("config", "user.email", "author@example.com", cwd=source_path)
-    # A filtered clone needs the server to allow filters; GitHub does.
-    await run_git("config", "uploadpack.allowFilter", "true", cwd=source_path)
+    source_path = await create_repository(tmp_path / "source")
     (source_path / "README.md").write_text("# Demo\n")
-    (source_path / "data").mkdir()
-    (source_path / "data" / "sales.csv").write_text("month,total\n")
+    write_file(source_path / "data" / "sales.csv", "month,total\n")
     await commit_all(source_path, "first commit")
     return source_path
-
-
-def clone_url(source: Path) -> str:
-    # A file:// address makes git talk to the source as to a server; a plain path would copy it.
-    return source.as_uri()
 
 
 async def test_clone_checks_out_the_files_and_returns_the_head_commit(
@@ -59,10 +50,7 @@ async def test_clone_downloads_file_contents_only_for_the_checkout(
 
     await clone_repository(clone_url(source), clone_path)
 
-    # --missing=print marks with "?" each object the history needs that is not on disk.
-    objects = await run_git("rev-list", "--objects", "--all", "--missing=print", cwd=clone_path)
-    missing = [line for line in objects.splitlines() if line.startswith("?")]
-    assert len(missing) == 1
+    assert len(await list_missing_objects(clone_path)) == 1
     assert await run_git("log", "--format=%s", cwd=clone_path) == "second commit\nfirst commit\n"
 
 
