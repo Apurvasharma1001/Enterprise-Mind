@@ -86,8 +86,9 @@ enterprisemind/
         manifests/              one parser per manifest type; reader.py finds them
         known_technologies.py   well-known frameworks, tools and databases
         technologies.py         technologies from dependencies and GitHub's languages
-        dataset_detector.py
-        contributors.py
+        dataset_detector.py     data files, LFS pointers, DVC files and datasets named in text
+        dataset_rules.py        patterns for datasets named in code, notebooks and READMEs
+        contributors.py         each author's commits and changed files, without bots
         completion_signals.py
         chunker.py
       knowledge/                Knowledge Maintenance Agent
@@ -229,7 +230,7 @@ The code is read by examiners who will ask Apurva to explain it. Write it the wa
 ### Tests
 
 - Every retrieval function has a test that proves it returns nothing out of scope, including a supervisor with two teams seeing both and nothing else.
-- Every manifest parser and the dataset detector have tests with small fixture files in `tests/fixtures/`. Manifest fixtures end in `.fixture` (`package.json.fixture`), so GitHub's dependency graph does not take them for this repository's manifests.
+- Every manifest parser and the dataset detector have tests with small fixture files in `tests/fixtures/`. Fixture files end in `.fixture` (`package.json.fixture`, `train_model.py.fixture`), so GitHub's dependency graph does not take them for this repository's manifests, and ruff and mypy do not check them as code.
 - Test names describe behaviour: `test_member_cannot_see_other_team_project`.
 - No tests that only assert a mock was called.
 
