@@ -22,6 +22,7 @@ from app.github.repository_facts import (
     RepositoryDetails,
 )
 from app.github.repository_url import RepositoryReference
+from tests.github_replies import HELLO_WORLD_ID, repository_body
 
 pytestmark = pytest.mark.anyio
 
@@ -34,22 +35,6 @@ Handler = Callable[[httpx.Request], httpx.Response]
 def make_client(handler: Handler) -> GitHubClient:
     # MockTransport answers every request with the handler instead of sending it to GitHub.
     return GitHubClient("test-token", transport=httpx.MockTransport(handler))
-
-
-def repository_body(**changes: object) -> dict[str, object]:
-    """A reply to GET /repos/{owner}/{repo}, cut down to the fields the client reads."""
-    return {
-        "name": "Hello-World",
-        "owner": {"login": "octocat"},
-        "html_url": "https://github.com/octocat/Hello-World",
-        "private": False,
-        "archived": False,
-        "default_branch": "master",
-        "pushed_at": "2024-03-01T10:00:00Z",
-        "stargazers_count": 80,
-        "license": {"spdx_id": "MIT"},
-        "size": 108,
-    } | changes
 
 
 def issue_body(number: int, *, is_pull_request: bool = False) -> dict[str, object]:
@@ -90,6 +75,7 @@ async def test_repository_details_are_read_with_the_token() -> None:
         details = await github.get_repository(HELLO_WORLD)
 
     assert details == RepositoryDetails(
+        github_id=HELLO_WORLD_ID,
         owner="octocat",
         name="Hello-World",
         url="https://github.com/octocat/Hello-World",
@@ -105,14 +91,19 @@ async def test_repository_details_are_read_with_the_token() -> None:
     assert sent[0].headers["Authorization"] == "Bearer test-token"
 
 
-async def test_unchanged_repository_gives_none_for_its_etag() -> None:
+async def test_repository_is_read_again_only_when_its_etag_changed() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.headers.get("If-None-Match") == '"v1"':
+        if request.headers.get("If-None-Match") == '"v2"':
             return httpx.Response(304)
-        return httpx.Response(200, json=repository_body())
+        return httpx.Response(200, json=repository_body(), headers={"etag": '"v2"'})
 
     async with make_client(handler) as github:
-        assert await github.get_repository(HELLO_WORLD, etag='"v1"') is None
+        changed = await github.get_repository_if_changed(HELLO_WORLD, '"v1"')
+        unchanged = await github.get_repository_if_changed(HELLO_WORLD, '"v2"')
+
+    assert changed is not None
+    assert changed.etag == '"v2"'
+    assert unchanged is None
 
 
 async def test_private_repository_is_refused() -> None:

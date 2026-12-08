@@ -7,6 +7,9 @@ from typing import Any
 
 @dataclass(frozen=True)
 class RepositoryDetails:
+    """What GitHub reports about a repository, named like the columns of the repositories table."""
+
+    github_id: int
     owner: str
     name: str
     url: str
@@ -55,6 +58,7 @@ def read_repository_details(body: dict[str, Any], etag: str | None) -> Repositor
     # GitHub names a license it cannot identify "NOASSERTION", as SPDX does.
     license_body = body["license"]
     return RepositoryDetails(
+        github_id=body["id"],
         owner=body["owner"]["login"],
         name=body["name"],
         url=body["html_url"],

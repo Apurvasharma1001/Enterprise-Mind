@@ -11,7 +11,16 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db.models import Base
 
-TABLES = {"organizations", "departments", "teams", "users", "projects", "project_members"}
+TABLES = {
+    "organizations",
+    "departments",
+    "teams",
+    "users",
+    "projects",
+    "project_members",
+    "repositories",
+    "project_repositories",
+}
 # Written against the schema of revision 0001, in which a supervisor has no department.
 INSERT_SUPERVISOR_WITH_TEAM = """
 WITH organization AS (

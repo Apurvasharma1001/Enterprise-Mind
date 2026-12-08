@@ -34,6 +34,7 @@ CONFLICT_MESSAGES = {
     "uq_users_active_department_head": "This department already has an active head",
     "uq_projects_team_id_name": "This team already has a project with this name",
     "pk_project_members": "This person is already a member of the project",
+    "pk_project_repositories": "This repository is already linked to the project",
 }
 
 

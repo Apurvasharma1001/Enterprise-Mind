@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.access_scope import ScopeRequired
 from app.db.models import ProjectStatus, Role
-from app.db.repositories import hierarchy_edits, project_edits, user_edits
+from app.db.repositories import hierarchy_edits, project_edits, repository_links, user_edits
 from app.db.repositories.hierarchy import (
     get_department,
     get_team,
@@ -19,14 +19,20 @@ from app.db.repositories.hierarchy import (
 from app.db.repositories.projects import (
     belongs_to_project,
     get_project,
+    get_project_repository,
     list_project_members,
+    list_project_repositories,
     list_projects,
 )
+from app.github.repository_url import RepositoryReference
 
 pytestmark = pytest.mark.anyio
 
 # The functions are typed to take an AccessScope; passing None proves they check at run time.
 NO_SCOPE: Any = None
+# A link must stop at the scope check, before it would need GitHub.
+NO_GITHUB: Any = None
+HELLO_WORLD = RepositoryReference(owner="octocat", name="Hello-World")
 
 SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "list_departments": lambda session: list_departments(session, NO_SCOPE),
@@ -79,6 +85,14 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     ),
     "add_project_member": lambda session: project_edits.add_project_member(session, NO_SCOPE, 1, 1),
     "remove_project_member": lambda session: project_edits.remove_project_member(
+        session, NO_SCOPE, 1, 1
+    ),
+    "list_project_repositories": lambda session: list_project_repositories(session, NO_SCOPE, 1),
+    "get_project_repository": lambda session: get_project_repository(session, NO_SCOPE, 1, 1),
+    "link_repository": lambda session: repository_links.link_repository(
+        session, NO_SCOPE, NO_GITHUB, 1, HELLO_WORLD
+    ),
+    "unlink_repository": lambda session: repository_links.unlink_repository(
         session, NO_SCOPE, 1, 1
     ),
 }

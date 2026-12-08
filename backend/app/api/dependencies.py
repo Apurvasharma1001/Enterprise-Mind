@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
+from app.github.client import GitHubClient, create_github_client
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
@@ -23,3 +24,12 @@ def get_redis(request: Request) -> Redis:
 AppSettings = Annotated[Settings, Depends(get_settings)]
 DatabaseSession = Annotated[AsyncSession, Depends(get_session)]
 RedisClient = Annotated[Redis, Depends(get_redis)]
+
+
+async def get_github_client(settings: AppSettings) -> AsyncIterator[GitHubClient]:
+    # Built per request and closed with it; without GITHUB_TOKEN only routes that ask GitHub fail.
+    async with create_github_client(settings) as github:
+        yield github
+
+
+GitHubApi = Annotated[GitHubClient, Depends(get_github_client)]

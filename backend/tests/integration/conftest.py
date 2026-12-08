@@ -6,18 +6,21 @@ from urllib.parse import urlsplit
 import pytest
 from alembic import command
 from alembic.config import Config
-from httpx import ASGITransport, AsyncClient
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient, MockTransport
 from redis.asyncio import Redis
 from sqlalchemy import URL, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.api.dependencies import get_redis, get_session
+from app.api.dependencies import get_github_client, get_redis, get_session
 from app.auth.tokens import create_access_token
 from app.config import Settings, get_settings
 from app.db.models import Department, Project, ProjectMember, Team, User
 from app.db.session import build_database_url
+from app.github.client import GitHubClient
 from app.main import create_app
 from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
+from tests.github_replies import FakeGitHub
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 DEMO_SEED_FILE = Path(__file__).resolve().parents[3] / "data" / "seed" / "hierarchy.toml"
@@ -139,10 +142,29 @@ async def redis() -> AsyncIterator[Redis]:
 
 
 @pytest.fixture
-async def client(session: AsyncSession, redis: Redis) -> AsyncIterator[AsyncClient]:
-    """An HTTP client for the app, whose requests use the test's database session and Redis."""
+def app(session: AsyncSession, redis: Redis) -> FastAPI:
+    """The app, whose requests use the test's database session and Redis."""
     app = create_app()
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[get_redis] = lambda: redis
+    return app
+
+
+@pytest.fixture
+def fake_github(app: FastAPI) -> FakeGitHub:
+    """Make the app's GitHub requests go to a FakeGitHub, which the test sets the reply of."""
+    fake = FakeGitHub()
+
+    async def get_fake_github_client() -> AsyncIterator[GitHubClient]:
+        async with GitHubClient("test-token", transport=MockTransport(fake.answer)) as github:
+            yield github
+
+    app.dependency_overrides[get_github_client] = get_fake_github_client
+    return fake
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """An HTTP client that sends its requests straight to the app, with no network in between."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client

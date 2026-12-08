@@ -1,12 +1,15 @@
-"""Scoped reads of projects and their members: a project is visible to whoever sees its team."""
+"""Scoped reads of projects, their members and their repositories.
+
+A project is visible to whoever sees its team, and a repository through the projects that link it.
+"""
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.access_scope import AccessScope, require_scope
-from app.db.models import Project, ProjectMember, User
+from app.db.models import Project, ProjectMember, ProjectRepository, Repository, User
 
 
 async def list_projects(session: AsyncSession, scope: AccessScope) -> Sequence[Project]:
@@ -43,3 +46,37 @@ async def belongs_to_project(session: AsyncSession, scope: AccessScope, project_
     require_scope(scope)
     membership = await session.get(ProjectMember, (project_id, scope.user_id))
     return membership is not None
+
+
+async def list_project_repositories(
+    session: AsyncSession, scope: AccessScope, project_id: int
+) -> Sequence[Repository]:
+    """List the repositories linked to the project, or nothing when it is outside the scope."""
+    require_scope(scope)
+    query = (
+        linked_repositories(scope)
+        .where(ProjectRepository.project_id == project_id)
+        .order_by(Repository.owner, Repository.name)
+    )
+    return (await session.scalars(query)).all()
+
+
+async def get_project_repository(
+    session: AsyncSession, scope: AccessScope, project_id: int, repository_id: int
+) -> Repository | None:
+    """Return a repository linked to the project, or None when it is not linked or not in scope."""
+    require_scope(scope)
+    query = linked_repositories(scope).where(
+        ProjectRepository.project_id == project_id, Repository.id == repository_id
+    )
+    return await session.scalar(query)
+
+
+def linked_repositories(scope: AccessScope) -> Select[Repository]:
+    # The join of SRS 3.5: repository, then the projects that link it, then their teams.
+    return (
+        select(Repository)
+        .join(ProjectRepository, ProjectRepository.repository_id == Repository.id)
+        .join(Project, Project.id == ProjectRepository.project_id)
+        .where(Project.team_id.in_(scope.team_ids))
+    )

@@ -3,6 +3,7 @@
 from app.db.models.base import Base
 from app.db.models.organization import Department, Organization, Team
 from app.db.models.project import Project, ProjectMember, ProjectStatus
+from app.db.models.repository import ProjectRepository, Repository, SyncStatus
 from app.db.models.user import Role, User
 
 __all__ = [
@@ -11,8 +12,11 @@ __all__ = [
     "Organization",
     "Project",
     "ProjectMember",
+    "ProjectRepository",
     "ProjectStatus",
+    "Repository",
     "Role",
+    "SyncStatus",
     "Team",
     "User",
 ]

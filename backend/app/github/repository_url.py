@@ -13,8 +13,11 @@ REPOSITORY_NAME_PATTERN = r"^[A-Za-z0-9._-]+$"
 EXPECTED_FORMAT = "Use the repository's GitHub address, such as https://github.com/owner/name"
 
 
-class InvalidRepositoryUrl(Exception):
-    """The text is not the address of a repository on github.com."""
+class InvalidRepositoryUrl(ValueError):
+    """The text is not the address of a repository on github.com.
+
+    It is a ValueError, so a Pydantic validator that raises it gives the request a 422.
+    """
 
 
 @dataclass(frozen=True)

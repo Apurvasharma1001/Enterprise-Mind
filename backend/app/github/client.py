@@ -84,19 +84,21 @@ class GitHubClient:
     async def __aexit__(self, *exception_details: object) -> None:
         await self.http.aclose()
 
-    async def get_repository(
-        self, repository: RepositoryReference, etag: str | None = None
+    async def get_repository(self, repository: RepositoryReference) -> RepositoryDetails:
+        """Read the repository's details; a private repository raises RepositoryNotPublic."""
+        response = await self.get(f"/repos/{repository.full_name}")
+        return read_public_details(repository, response)
+
+    async def get_repository_if_changed(
+        self, repository: RepositoryReference, etag: str
     ) -> RepositoryDetails | None:
-        """Read the repository's details, or return None if they have not changed since etag."""
+        """Read the details again, or return None if they have not changed since etag."""
         # A 304 reply to a request with If-None-Match costs no rate limit budget (FR-18).
-        headers = {"If-None-Match": etag} if etag is not None else {}
+        headers = {"If-None-Match": etag}
         response = await self.get(f"/repos/{repository.full_name}", headers=headers)
         if response.status_code == httpx.codes.NOT_MODIFIED:
             return None
-        body = response.json()
-        if body["private"]:
-            raise RepositoryNotPublic(f"{repository.full_name} is a private repository")
-        return read_repository_details(body, response.headers.get("etag"))
+        return read_public_details(repository, response)
 
     async def list_languages(self, repository: RepositoryReference) -> dict[str, int]:
         """Return the bytes of code GitHub counts for each language."""
@@ -169,8 +171,17 @@ class GitHubClient:
         return response
 
 
+def read_public_details(
+    repository: RepositoryReference, response: httpx.Response
+) -> RepositoryDetails:
+    body = response.json()
+    if body["private"]:
+        raise RepositoryNotPublic(f"{repository.full_name} is a private repository")
+    return read_repository_details(body, response.headers.get("etag"))
+
+
 def create_github_client(settings: Settings) -> GitHubClient:
-    """Build a client with the token from .env, which only the ingestion workers need."""
+    """Build a client with the token from .env; without one, only calls to GitHub stop."""
     if settings.github_token is None:
         raise GitHubTokenMissing("Set GITHUB_TOKEN in .env to read repositories from GitHub")
     return GitHubClient(settings.github_token.get_secret_value())
