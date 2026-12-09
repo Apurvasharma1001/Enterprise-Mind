@@ -73,6 +73,7 @@ enterprisemind/
           projects.py           scoped reads of projects, their members and repositories
           project_edits.py      adding and changing projects and their members
           repository_links.py   linking GitHub repositories to projects and unlinking them
+          sync_jobs.py          sync jobs and their stages (no scope: a job holds no knowledge)
       github/
         client.py               REST client with rate-limit handling
         cloner.py               blobless clone, fetch, diff
@@ -118,19 +119,22 @@ enterprisemind/
       events/
         topics.py               topic names and event schemas
         producer.py
+        sync_requests.py        save a sync job, then send its request
       workers/
         consumer.py             the loop every worker runs: retries, dead-letter topics
-        sync_worker.py
+        sync_worker.py          clone or fetch, GitHub's lists, the snapshot event
         analysis_worker.py
         index_worker.py
     tests/
       unit/
       integration/
       github_replies.py         GitHub REST replies and a fake GitHub for the tests
+      recording_producer.py     a Kafka producer that keeps events instead of sending them
     scripts/                    run from backend/ with: uv run python -m scripts.<name>
       seed_hierarchy.py
       set_demo_passwords.py
       create_kafka_topics.py
+      request_sync.py
       seed_demo_repos.py
   data/
     seed/
@@ -176,6 +180,8 @@ docker compose up -d                         start data services and model servi
 cd backend && uv run uvicorn app.main:app --reload
 cd backend && uv run alembic upgrade head
 cd backend && uv run python -m scripts.create_kafka_topics    create the missing Kafka topics
+cd backend && uv run python -m app.workers.sync_worker        run the sync-worker
+cd backend && uv run python -m scripts.request_sync --all     request a sync of every linked repository
 cd backend && uv run pytest
 cd backend && uv run ruff check . && uv run ruff format .
 cd backend && uv run mypy
