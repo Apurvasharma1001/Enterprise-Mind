@@ -96,13 +96,18 @@ async def read_head_sha(clone_path: Path, ref: str = "HEAD") -> str:
     return (await run_git("rev-parse", ref, cwd=clone_path)).strip()
 
 
-async def run_git(*arguments: str, cwd: Path | None = None) -> str:
-    """Run git without this machine's git settings and return what it printed."""
+async def run_git(
+    *arguments: str, cwd: Path | None = None, environment: dict[str, str] | None = None
+) -> str:
+    """Run git without this machine's git settings and return what it printed.
+
+    environment adds variables to git's environment, such as the author of a new commit.
+    """
     process = await asyncio.create_subprocess_exec(
         "git",
         *arguments,
         cwd=cwd,
-        env=build_git_environment(),
+        env=build_git_environment() | (environment or {}),
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,

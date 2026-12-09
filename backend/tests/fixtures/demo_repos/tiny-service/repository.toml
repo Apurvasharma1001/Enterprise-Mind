@@ -1,0 +1,31 @@
+# A three-commit story for the demo story tests: a commit on main, a commit on a branch that adds
+# a file and deletes another, and the merge of that branch, tagged v1.0.0.
+name = "tiny-service"
+description = "A tiny repository for the demo story tests"
+topics = ["demo"]
+
+[[milestones]]
+title = "v1"
+description = "The greeting"
+due_on = 2026-01-31
+state = "closed"
+
+[[issues]]
+number = 1
+title = "Add a greeting"
+labels = ["enhancement"]
+milestone = "v1"
+state = "closed"
+body = "Visitors should be greeted."
+
+[[pull_requests]]
+number = 2
+title = "Add a greeting"
+head = "add-greeting"
+milestone = "v1"
+body = "Closes #1."
+
+[[releases]]
+tag = "v1.0.0"
+name = "v1.0.0"
+body = "The first release, with the greeting from #2."
