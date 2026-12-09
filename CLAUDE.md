@@ -122,6 +122,7 @@ enterprisemind/
         topics.py               topic names and event schemas
         producer.py
         sync_requests.py        save a sync job, then send its request
+        sync_status.py          announce sync status changes on Redis
       workers/
         consumer.py             the loop every worker runs: retries, dead-letter topics
         sync_worker.py          clone or fetch, GitHub's lists, the snapshot event
@@ -131,6 +132,7 @@ enterprisemind/
       unit/
       integration/
       github_replies.py         GitHub REST replies and a fake GitHub for the tests
+      recording_channel.py      a sync status channel that also keeps what it announces
       recording_producer.py     a Kafka producer that keeps events instead of sending them
     scripts/                    run from backend/ with: uv run python -m scripts.<name>
       seed_hierarchy.py
