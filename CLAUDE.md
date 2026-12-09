@@ -119,6 +119,7 @@ enterprisemind/
         topics.py               topic names and event schemas
         producer.py
       workers/
+        consumer.py             the loop every worker runs: retries, dead-letter topics
         sync_worker.py
         analysis_worker.py
         index_worker.py
@@ -129,6 +130,7 @@ enterprisemind/
     scripts/                    run from backend/ with: uv run python -m scripts.<name>
       seed_hierarchy.py
       set_demo_passwords.py
+      create_kafka_topics.py
       seed_demo_repos.py
   data/
     seed/
@@ -173,6 +175,7 @@ All commands run in a WSL2 shell inside `~/enterprisemind`, except the Ollama on
 docker compose up -d                         start data services and model service
 cd backend && uv run uvicorn app.main:app --reload
 cd backend && uv run alembic upgrade head
+cd backend && uv run python -m scripts.create_kafka_topics    create the missing Kafka topics
 cd backend && uv run pytest
 cd backend && uv run ruff check . && uv run ruff format .
 cd backend && uv run mypy

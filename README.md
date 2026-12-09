@@ -48,6 +48,12 @@ uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
 
 The seed loads only into an empty database. To start again, run `uv run alembic downgrade base`, which deletes the tables and their data, and then both commands again.
 
+Create the Kafka topics of the ingestion pipeline. The broker does not create topics by itself (SRS D-40), and the script creates only the topics that are missing, so it is safe to run again:
+
+```bash
+uv run python -m scripts.create_kafka_topics
+```
+
 Give the demo users a password. Every user without one gets `DEMO_USER_PASSWORD` from `.env`; users who already have a password keep it:
 
 ```bash
