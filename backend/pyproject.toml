@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "EnterpriseMind API, agent workflow and ingestion workers"
 requires-python = ">=3.12"
 dependencies = [
+    "aiokafka>=0.15.0",
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
     "asyncpg>=0.32.0",
@@ -57,6 +58,12 @@ warn_return_any = true
 implicit_reexport = false
 strict_equality = true
 extra_checks = true
+
+# aiokafka has type hints in its code but does not mark itself as typed with a py.typed file,
+# so mypy is told to read them.
+[[tool.mypy.overrides]]
+module = ["aiokafka", "aiokafka.*"]
+follow_untyped_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

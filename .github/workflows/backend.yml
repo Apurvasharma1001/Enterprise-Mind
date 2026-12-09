@@ -34,6 +34,30 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # The broker of docker-compose.yml with only the listener that .env.example names,
+      # localhost:9094.
+      kafka:
+        image: apache/kafka:4.4.0
+        env:
+          CLUSTER_ID: WpAZUa54SJKJcdbw0Ie8NA
+          KAFKA_NODE_ID: 1
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_LISTENERS: HOST://:9094,CONTROLLER://:9093
+          KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9094
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+          KAFKA_INTER_BROKER_LISTENER_NAME: HOST
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+          KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+          KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+        ports:
+          - 9094:9094
+        options: >-
+          --health-cmd "bash -c ':> /dev/tcp/127.0.0.1/9094'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     defaults:
       run:
         working-directory: backend

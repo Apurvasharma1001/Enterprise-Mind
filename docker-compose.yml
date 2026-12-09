@@ -85,6 +85,11 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
       # One broker cannot hold the default three replicas of the consumer offsets topic.
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      # scripts/create_kafka_topics.py creates the topics, so a misspelled topic name fails
+      # instead of quietly creating a new topic (D-40).
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Each consumer group has one worker, so waiting for more members to join only delays it.
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_HEAP_OPTS: -Xmx512m
     ports:
