@@ -8,7 +8,7 @@ from app.db.models.organization import Department, Organization, Team
 from app.db.models.project import Project, ProjectMember, ProjectStatus
 from app.db.models.repository import ProjectRepository, Repository, SyncStatus
 from app.db.models.repository_file import RepositoryFile
-from app.db.models.sync_job import SyncJob, SyncJobStatus
+from app.db.models.sync_job import SyncJob, SyncJobStatus, SyncReason
 from app.db.models.technology import RepositoryTechnology, Technology
 from app.db.models.user import Role, User, UserCommitIdentity
 
@@ -33,6 +33,7 @@ __all__ = [
     "Role",
     "SyncJob",
     "SyncJobStatus",
+    "SyncReason",
     "SyncStatus",
     "Team",
     "Technology",

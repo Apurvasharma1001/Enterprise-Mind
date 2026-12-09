@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     qdrant_url: str
     redis_url: str
     kafka_bootstrap_servers: str
+    # The workers keep a clone of each repository here: outside this project's own repository,
+    # and on the WSL2 disk, where git is fast (D-42).
+    clones_path: Path
 
     jwt_secret_key: SecretStr
     # Only scripts/set_demo_passwords.py reads this, so the API starts without it.
@@ -42,6 +45,12 @@ class Settings(BaseSettings):
         if len(jwt_secret_key.get_secret_value()) < JWT_SECRET_KEY_MIN_LENGTH:
             raise ValueError(f"must be at least {JWT_SECRET_KEY_MIN_LENGTH} characters long")
         return jwt_secret_key
+
+    @field_validator("clones_path")
+    @classmethod
+    def expand_home_folder(cls, clones_path: Path) -> Path:
+        # A shell turns "~" into the home folder, but .env is not read by a shell.
+        return clones_path.expanduser()
 
 
 @cache

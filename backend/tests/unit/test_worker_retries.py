@@ -2,14 +2,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.events.topics import SyncReason, SyncRequested
+from app.events.topics import SyncRequested
 from app.github.rate_limit import RateLimitExhausted
 from app.workers.consumer import handle_with_retries
 
 pytestmark = pytest.mark.anyio
 
 NO_DELAYS = (0.0, 0.0)
-EVENT = SyncRequested(repository_id=7, reason=SyncReason.LINKED, requested_by=None)
+EVENT = SyncRequested(repository_id=7, sync_job_id=1)
 
 
 class FlakyHandler:

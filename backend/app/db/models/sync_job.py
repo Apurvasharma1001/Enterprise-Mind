@@ -5,7 +5,11 @@ from sqlalchemy import DateTime, ForeignKey, Identity, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models.base import Base, build_text_enum
-from app.events.topics import SyncReason
+
+
+class SyncReason(StrEnum):
+    LINKED = "linked"
+    RESYNC = "resync"
 
 
 class SyncJobStatus(StrEnum):

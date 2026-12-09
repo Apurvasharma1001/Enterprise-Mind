@@ -1,4 +1,4 @@
-"""Kafka topics of the ingestion pipeline and the events they carry (SRS 3.3, D-40)."""
+"""Kafka topics of the ingestion pipeline and the events they carry (SRS 3.3, D-40, D-42)."""
 
 from datetime import datetime
 from enum import StrEnum
@@ -15,40 +15,31 @@ class Topic(StrEnum):
     KNOWLEDGE_UPDATED = "knowledge.updated"
 
 
-class SyncReason(StrEnum):
-    LINKED = "linked"
-    RESYNC = "resync"
-
-
 class RepositoryEvent(BaseModel):
-    """An event about one repository; its Kafka message is keyed by the repository id."""
+    """An event about one sync job; its Kafka message is keyed by the repository id."""
 
     repository_id: int
+    sync_job_id: int
 
 
 class SyncRequested(RepositoryEvent):
-    reason: SyncReason
-    # The user who linked the repository or asked for the resync; None when a script asked.
-    requested_by: int | None
+    """Asks the sync-worker to run a sync job, saved before the request was sent (D-42)."""
 
 
 class SnapshotReady(RepositoryEvent):
-    sync_job_id: int
     head_sha: str
-    # A first sync rebuilds everything and lists no paths, which keeps the message of a large
-    # repository under Kafka's 1 MB limit.
+    # True when no paths are listed and the whole clone is processed again: after a first sync,
+    # for instance, or when the lists would pass Kafka's 1 MB message limit (D-42).
     full_rebuild: bool
     changed_paths: list[str]
     deleted_paths: list[str]
 
 
 class AnalysisReady(RepositoryEvent):
-    sync_job_id: int
     head_sha: str
 
 
 class KnowledgeUpdated(RepositoryEvent):
-    sync_job_id: int
     head_sha: str
 
 

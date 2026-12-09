@@ -1,4 +1,4 @@
-"""Clone and update repositories with git and list the paths each update changed (FR-10, FR-19)."""
+"""Clone and fetch repositories with git and list the paths that changed (FR-10, FR-19)."""
 
 import asyncio
 import os
@@ -15,8 +15,6 @@ class GitCommandFailed(Exception):
 
 @dataclass(frozen=True)
 class ChangedPaths:
-    old_head_sha: str
-    new_head_sha: str
     changed: list[str]
     deleted: list[str]
 
@@ -41,24 +39,38 @@ async def clone_repository(clone_url: str, destination: Path) -> str:
     return await read_head_sha(destination)
 
 
-async def update_repository(clone_path: Path) -> ChangedPaths:
-    """Move a clone to the newest commit of its branch and list the paths that changed."""
-    old_head_sha = await read_head_sha(clone_path)
-    await run_git("fetch", "--no-tags", "origin", cwd=clone_path)
-    # The clone is only read, never edited, so it simply follows the remote branch, even after
-    # a force push.
-    await run_git("reset", "--hard", "@{upstream}", cwd=clone_path)
-    new_head_sha = await read_head_sha(clone_path)
+async def fetch_branch(clone_path: Path, branch: str) -> str:
+    """Download the newest commits of a branch and return its head; the checkout stays as it is."""
+    # Naming the branch on each fetch finds a default branch renamed on GitHub, and "+" lets the
+    # local copy of the branch follow a force push. The analysis-worker checks out the commit of
+    # each sync itself, so files never change while it reads them (D-42).
+    remote_branch = f"refs/remotes/origin/{branch}"
+    await run_git(
+        "fetch", "--no-tags", "origin", f"+refs/heads/{branch}:{remote_branch}", cwd=clone_path
+    )
+    return await read_head_sha(clone_path, remote_branch)
+
+
+async def has_commit(clone_path: Path, sha: str) -> bool:
+    """Tell whether the clone holds a commit, which a force push and git's clean-up can remove."""
+    try:
+        await run_git("cat-file", "-e", f"{sha}^{{commit}}", cwd=clone_path)
+    except GitCommandFailed:
+        return False
+    return True
+
+
+async def list_changed_paths(clone_path: Path, old_sha: str, new_sha: str) -> ChangedPaths:
+    """List the paths that changed and the paths that were deleted between two commits."""
     # Finding renames would compare file contents, which a blobless clone first has to download.
     # Without it, a rename is listed as a deleted path and a changed one.
     diff_output = await run_git(
-        "diff", "--name-status", "--no-renames", "-z", old_head_sha, new_head_sha, cwd=clone_path
+        "diff", "--name-status", "--no-renames", "-z", old_sha, new_sha, cwd=clone_path
     )
-    changed, deleted = split_name_status(diff_output)
-    return ChangedPaths(old_head_sha, new_head_sha, changed, deleted)
+    return split_name_status(diff_output)
 
 
-def split_name_status(diff_output: str) -> tuple[list[str], list[str]]:
+def split_name_status(diff_output: str) -> ChangedPaths:
     # With -z, git ends each status letter and each path with a NUL character and does not quote
     # paths, so names with spaces or quotes come through unchanged.
     fields = diff_output.split("\0")[:-1]
@@ -69,11 +81,12 @@ def split_name_status(diff_output: str) -> tuple[list[str], list[str]]:
             deleted.append(path)
         else:
             changed.append(path)
-    return changed, deleted
+    return ChangedPaths(changed, deleted)
 
 
-async def read_head_sha(clone_path: Path) -> str:
-    return (await run_git("rev-parse", "HEAD", cwd=clone_path)).strip()
+async def read_head_sha(clone_path: Path, ref: str = "HEAD") -> str:
+    """Return the commit a ref points to; HEAD is the checked-out commit."""
+    return (await run_git("rev-parse", ref, cwd=clone_path)).strip()
 
 
 async def run_git(*arguments: str, cwd: Path | None = None) -> str:

@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
+from app.events.producer import EventProducer
 from app.github.client import GitHubClient, create_github_client
 
 
@@ -21,9 +22,15 @@ def get_redis(request: Request) -> Redis:
     return redis
 
 
+def get_event_producer(request: Request) -> EventProducer:
+    producer: EventProducer = request.app.state.producer
+    return producer
+
+
 AppSettings = Annotated[Settings, Depends(get_settings)]
 DatabaseSession = Annotated[AsyncSession, Depends(get_session)]
 RedisClient = Annotated[Redis, Depends(get_redis)]
+KafkaProducer = Annotated[EventProducer, Depends(get_event_producer)]
 
 
 async def get_github_client(settings: AppSettings) -> AsyncIterator[GitHubClient]:

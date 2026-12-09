@@ -24,6 +24,23 @@ def repository_body(**changes: object) -> dict[str, object]:
     } | changes
 
 
+def issue_body(number: int, *, is_pull_request: bool = False) -> dict[str, object]:
+    """An item of GET /repos/{owner}/{repo}/issues for octocat/Hello-World."""
+    body: dict[str, object] = {
+        "number": number,
+        "title": f"Issue {number}",
+        "state": "open",
+        "created_at": "2024-03-01T10:00:00Z",
+        "closed_at": None,
+        "milestone": None,
+    }
+    if is_pull_request:
+        body["pull_request"] = {
+            "url": f"https://api.github.com/repos/octocat/Hello-World/pulls/{number}"
+        }
+    return body
+
+
 @dataclass
 class FakeGitHub:
     """Stands in for api.github.com: answers every request with one reply and keeps the requests."""

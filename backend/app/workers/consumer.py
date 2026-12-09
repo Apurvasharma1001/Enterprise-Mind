@@ -26,12 +26,15 @@ MAX_POLL_INTERVAL_MS = 2 * 60 * 60 * 1000
 
 @dataclass(frozen=True)
 class Worker[Event: RepositoryEvent]:
-    """A worker's name, which is also its Kafka consumer group, its topic and its handler."""
+    """A worker's name, which is also its Kafka consumer group, its topic and its handlers."""
 
     name: str
     topic: str
     event_type: type[Event]
     handle: Callable[[Event], Awaitable[None]]
+    # Given an event that keeps failing and its last error, before the event goes to the
+    # dead-letter topic, so its sync job is closed instead of waiting forever (D-42).
+    handle_failure: Callable[[Event, str], Awaitable[None]]
 
 
 async def run_worker[Event: RepositoryEvent](
@@ -76,6 +79,8 @@ async def handle_message[Event: RepositoryEvent](
         return
     last_error = await handle_with_retries(worker.handle, event, retry_delays)
     if last_error is not None:
+        # Handled first, so the job of every event in a dead-letter topic is already closed.
+        await worker.handle_failure(event, last_error)
         await send_dead_letter(producer, message, last_error)
 
 

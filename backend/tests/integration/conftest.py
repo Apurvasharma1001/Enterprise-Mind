@@ -10,9 +10,9 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, MockTransport
 from redis.asyncio import Redis
 from sqlalchemy import URL, select, text
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.api.dependencies import get_github_client, get_redis, get_session
+from app.api.dependencies import get_event_producer, get_github_client, get_redis, get_session
 from app.auth.tokens import create_access_token
 from app.config import Settings, get_settings
 from app.db.models import Department, Project, ProjectMember, Team, User
@@ -21,6 +21,7 @@ from app.github.client import GitHubClient
 from app.main import create_app
 from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
 from tests.github_replies import FakeGitHub
+from tests.recording_producer import RecordingProducer
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 DEMO_SEED_FILE = Path(__file__).resolve().parents[3] / "data" / "seed" / "hierarchy.toml"
@@ -62,18 +63,29 @@ def alembic_config(migrated_database_url: URL) -> Config:
 
 
 @pytest.fixture
-async def session(migrated_database_url: URL) -> AsyncIterator[AsyncSession]:
+async def session_factory(
+    migrated_database_url: URL,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Sessions that share one connection, whose transaction is rolled back after the test."""
     engine = create_async_engine(migrated_database_url)
     async with engine.connect() as connection:
         transaction = await connection.begin()
         # Commits inside a test only release a savepoint, so the rollback below undoes everything.
         # Objects keep their values after a commit, as in the app's sessions (app/db/session.py).
-        async with AsyncSession(
+        yield async_sessionmaker(
             bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False
-        ) as session:
-            yield session
+        )
         await transaction.rollback()
     await engine.dispose()
+
+
+@pytest.fixture
+async def session(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncSession]:
+    """The test's session; a worker that the test runs opens its own from session_factory."""
+    async with session_factory() as session:
+        yield session
 
 
 @pytest.fixture
@@ -142,11 +154,18 @@ async def redis() -> AsyncIterator[Redis]:
 
 
 @pytest.fixture
-def app(session: AsyncSession, redis: Redis) -> FastAPI:
-    """The app, whose requests use the test's database session and Redis."""
+def producer() -> RecordingProducer:
+    """Keeps the events that the app or a worker sends, for the test to read."""
+    return RecordingProducer()
+
+
+@pytest.fixture
+def app(session: AsyncSession, redis: Redis, producer: RecordingProducer) -> FastAPI:
+    """The app, whose requests use the test's database session, Redis and producer."""
     app = create_app()
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[get_redis] = lambda: redis
+    app.dependency_overrides[get_event_producer] = lambda: producer
     return app
 
 

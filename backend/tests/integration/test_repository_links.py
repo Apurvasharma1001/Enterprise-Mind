@@ -5,8 +5,10 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Project, Repository, User
+from app.db.models import Project, Repository, SyncJob, SyncJobStatus, SyncReason, User
+from app.events.topics import SyncRequested, Topic
 from tests.github_replies import FakeGitHub, repository_body
+from tests.recording_producer import RecordingProducer
 
 pytestmark = pytest.mark.anyio
 
@@ -46,6 +48,52 @@ async def test_project_member_or_supervisor_links_a_public_repository(
     assert [request.url.path for request in fake_github.requests] == ["/repos/octocat/Hello-World"]
     listed = await client.get(url, headers=headers)
     assert [item["id"] for item in listed.json()] == [repository["id"]]
+
+
+async def test_linking_a_repository_saves_its_first_sync_job_and_requests_it(
+    client: AsyncClient,
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    demo_projects: dict[str, Project],
+    auth_header: AuthHeader,
+    fake_github: FakeGitHub,
+    producer: RecordingProducer,
+) -> None:
+    linked = await client.post(
+        repositories_url(demo_projects["Deploy Pipeline"]),
+        json={"url": HELLO_WORLD_URL},
+        headers=auth_header(demo_users["Rohan"]),
+    )
+
+    job = (await session.execute(select(SyncJob.id, SyncJob.reason, SyncJob.status))).one()
+    assert (job.reason, job.status) == (SyncReason.LINKED, SyncJobStatus.SYNCING)
+    request = SyncRequested(repository_id=linked.json()["id"], sync_job_id=job.id)
+    assert producer.sent == [(Topic.SYNC_REQUESTED, request)]
+
+
+async def test_link_whose_sync_request_kafka_does_not_take_shows_the_sync_failed(
+    client: AsyncClient,
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    demo_projects: dict[str, Project],
+    auth_header: AuthHeader,
+    fake_github: FakeGitHub,
+    producer: RecordingProducer,
+) -> None:
+    producer.unreachable = True
+
+    linked = await client.post(
+        repositories_url(demo_projects["Deploy Pipeline"]),
+        json={"url": HELLO_WORLD_URL},
+        headers=auth_header(demo_users["Rohan"]),
+    )
+
+    assert linked.status_code == 201
+    assert linked.json()["sync_status"] == "failed"
+    job = (await session.execute(select(SyncJob.status, SyncJob.error))).one()
+    assert job.status == SyncJobStatus.FAILED
+    assert job.error is not None
+    assert job.error.startswith("the sync request could not be sent")
 
 
 @pytest.mark.parametrize(("first_name", "status_code"), [("Aditi", 403), ("Vikram", 404)])

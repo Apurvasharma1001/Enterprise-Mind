@@ -8,17 +8,21 @@ from app.api import auth, health, hierarchy, projects, repositories, users
 from app.api.error_replies import add_error_replies
 from app.config import get_settings
 from app.db.session import create_database_engine, create_session_factory
+from app.events.producer import EventProducer
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # The database engine and the Redis client live as long as the app, and each request
-    # borrows a connection from their pools.
+    # The database engine, the Redis client and the Kafka producer live as long as the app, and
+    # requests share them.
     settings = get_settings()
     engine = create_database_engine(settings)
     app.state.session_factory = create_session_factory(engine)
     app.state.redis = Redis.from_url(settings.redis_url)
-    yield
+    # Linking a repository sends a sync request (D-42), so the app does not start without Kafka.
+    async with EventProducer(settings.kafka_bootstrap_servers) as producer:
+        app.state.producer = producer
+        yield
     await app.state.redis.aclose()
     await engine.dispose()
 

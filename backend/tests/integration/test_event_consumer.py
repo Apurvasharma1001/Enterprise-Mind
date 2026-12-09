@@ -9,7 +9,7 @@ from aiokafka.admin import AIOKafkaAdminClient
 
 from app.config import get_settings
 from app.events.producer import EventProducer
-from app.events.topics import DeadLetter, SyncReason, SyncRequested, dead_letter_topic
+from app.events.topics import DeadLetter, SyncRequested, dead_letter_topic
 from app.workers.consumer import Worker, run_worker
 from scripts.create_kafka_topics import create_missing_topics
 
@@ -30,7 +30,11 @@ def new_name(prefix: str) -> str:
 
 
 def sync_request(repository_id: int) -> SyncRequested:
-    return SyncRequested(repository_id=repository_id, reason=SyncReason.RESYNC, requested_by=None)
+    return SyncRequested(repository_id=repository_id, sync_job_id=1)
+
+
+async def ignore_failure(event: SyncRequested, error: str) -> None:
+    """The failure handler of workers whose events do not fail."""
 
 
 async def delete_topics(names: list[str]) -> None:
@@ -115,7 +119,7 @@ async def test_worker_handles_events_in_order_and_commits_each_one(topic: str) -
 
     group = new_name("test-worker")
     await send_events(topic, 3, 1, 2)
-    async with running(Worker(group, topic, SyncRequested, record)):
+    async with running(Worker(group, topic, SyncRequested, record, ignore_failure)):
         async with asyncio.timeout(WAIT_SECONDS):
             await three_received.wait()
         # A restarted worker goes on after the committed offset, so nothing is handled twice.
@@ -124,18 +128,25 @@ async def test_worker_handles_events_in_order_and_commits_each_one(topic: str) -
     assert received == [3, 1, 2]
 
 
-async def test_event_that_keeps_failing_goes_to_the_dead_letter_topic(topic: str) -> None:
+async def test_event_that_keeps_failing_is_reported_and_goes_to_the_dead_letter_topic(
+    topic: str,
+) -> None:
     attempts: list[int] = []
+    failures: list[tuple[SyncRequested, str]] = []
 
     async def fail(event: SyncRequested) -> None:
         attempts.append(event.repository_id)
         raise RuntimeError("GitHub answered 502")
 
+    async def record_failure(event: SyncRequested, error: str) -> None:
+        failures.append((event, error))
+
     await send_events(topic, 7)
-    async with running(Worker(new_name("test-worker"), topic, SyncRequested, fail)):
+    async with running(Worker(new_name("test-worker"), topic, SyncRequested, fail, record_failure)):
         dead_letter = await read_dead_letter(topic)
 
     assert attempts == [7, 7, 7]
+    assert failures == [(sync_request(7), "RuntimeError: GitHub answered 502")]
     assert (dead_letter.topic, dead_letter.offset) == (topic, 0)
     assert dead_letter.error == "RuntimeError: GitHub answered 502"
     assert SyncRequested.model_validate_json(dead_letter.value) == sync_request(7)
@@ -155,7 +166,8 @@ async def test_unreadable_message_goes_to_the_dead_letter_topic_without_retries(
         await producer.send_and_wait(topic, b"not an event", key=b"7")
     finally:
         await producer.stop()
-    async with running(Worker(new_name("test-worker"), topic, SyncRequested, record)):
+    worker = Worker(new_name("test-worker"), topic, SyncRequested, record, ignore_failure)
+    async with running(worker):
         dead_letter = await read_dead_letter(topic)
 
     assert handled == []

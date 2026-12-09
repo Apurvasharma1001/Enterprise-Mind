@@ -5,9 +5,11 @@ import pytest
 from app.github.cloner import (
     GitCommandFailed,
     clone_repository,
+    fetch_branch,
+    has_commit,
+    list_changed_paths,
     read_head_sha,
     run_git,
-    update_repository,
 )
 from tests.git_repositories import (
     clone_url,
@@ -18,6 +20,9 @@ from tests.git_repositories import (
 )
 
 pytestmark = pytest.mark.anyio
+
+# A commit id that no repository in these tests holds.
+UNKNOWN_SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
 @pytest.fixture
@@ -54,51 +59,80 @@ async def test_clone_downloads_file_contents_only_for_the_checkout(
     assert await run_git("log", "--format=%s", cwd=clone_path) == "second commit\nfirst commit\n"
 
 
-async def test_update_lists_changed_and_deleted_paths(source: Path, tmp_path: Path) -> None:
+async def test_fetch_returns_the_new_head_and_leaves_the_checked_out_files_alone(
+    source: Path, tmp_path: Path
+) -> None:
+    clone_path = tmp_path / "clone"
+    first_sha = await clone_repository(clone_url(source), clone_path)
+    (source / "README.md").write_text("# Demo, second version\n")
+    await commit_all(source, "second commit")
+
+    head_sha = await fetch_branch(clone_path, "main")
+
+    assert head_sha == await read_head_sha(source)
+    assert await read_head_sha(clone_path) == first_sha
+    assert (clone_path / "README.md").read_text() == "# Demo\n"
+
+
+async def test_changed_paths_list_changed_and_deleted_files(source: Path, tmp_path: Path) -> None:
     clone_path = tmp_path / "clone"
     first_sha = await clone_repository(clone_url(source), clone_path)
     (source / "README.md").write_text("# Demo, second version\n")
     (source / "monthly report.md").write_text("Sales went up.\n")
     (source / "data" / "sales.csv").unlink()
     await commit_all(source, "second commit")
+    head_sha = await fetch_branch(clone_path, "main")
 
-    changes = await update_repository(clone_path)
+    changes = await list_changed_paths(clone_path, first_sha, head_sha)
 
-    assert changes.old_head_sha == first_sha
-    assert changes.new_head_sha == await read_head_sha(source)
     assert sorted(changes.changed) == ["README.md", "monthly report.md"]
     assert changes.deleted == ["data/sales.csv"]
-    assert (clone_path / "monthly report.md").read_text() == "Sales went up.\n"
-    assert not (clone_path / "data" / "sales.csv").exists()
 
 
-async def test_update_follows_a_rewritten_branch(source: Path, tmp_path: Path) -> None:
+async def test_fetch_follows_a_rewritten_branch(source: Path, tmp_path: Path) -> None:
     clone_path = tmp_path / "clone"
-    await clone_repository(clone_url(source), clone_path)
+    first_sha = await clone_repository(clone_url(source), clone_path)
     (source / "README.md").write_text("# Demo, rewritten\n")
     await run_git("commit", "--all", "--amend", "--message", "rewritten", cwd=source)
 
-    changes = await update_repository(clone_path)
+    head_sha = await fetch_branch(clone_path, "main")
 
-    assert changes.new_head_sha == await read_head_sha(source)
-    assert changes.changed == ["README.md"]
-    assert (clone_path / "README.md").read_text() == "# Demo, rewritten\n"
+    assert head_sha == await read_head_sha(source)
+    assert (await list_changed_paths(clone_path, first_sha, head_sha)).changed == ["README.md"]
+
+
+async def test_fetch_follows_a_renamed_default_branch(source: Path, tmp_path: Path) -> None:
+    clone_path = tmp_path / "clone"
+    await clone_repository(clone_url(source), clone_path)
+    await run_git("branch", "--move", "main", "trunk", cwd=source)
+    (source / "README.md").write_text("# Demo, on trunk\n")
+    await commit_all(source, "first commit on trunk")
+
+    head_sha = await fetch_branch(clone_path, "trunk")
+
+    assert head_sha == await read_head_sha(source)
+
+
+async def test_clone_holds_its_commits_but_not_unknown_ones(source: Path, tmp_path: Path) -> None:
+    clone_path = tmp_path / "clone"
+
+    head_sha = await clone_repository(clone_url(source), clone_path)
+
+    assert await has_commit(clone_path, head_sha)
+    assert not await has_commit(clone_path, UNKNOWN_SHA)
 
 
 async def test_symbolic_links_are_checked_out_as_plain_files(source: Path, tmp_path: Path) -> None:
-    (source / "first_link").symlink_to("/etc/hostname")
+    (source / "link").symlink_to("/etc/hostname")
     await commit_all(source, "add a link")
     clone_path = tmp_path / "clone"
+
     await clone_repository(clone_url(source), clone_path)
-    (source / "second_link").symlink_to("../outside")
-    await commit_all(source, "add another link")
 
-    await update_repository(clone_path)
-
-    for link_name, target in (("first_link", "/etc/hostname"), ("second_link", "../outside")):
-        checked_out = clone_path / link_name
-        assert not checked_out.is_symlink()
-        assert checked_out.read_text() == target
+    assert not (clone_path / "link").is_symlink()
+    assert (clone_path / "link").read_text() == "/etc/hostname"
+    # The setting stays in the clone, so the analysis-worker's later checkouts follow it too.
+    assert await run_git("config", "core.symlinks", cwd=clone_path) == "false\n"
 
 
 async def test_clone_of_a_missing_repository_fails(tmp_path: Path) -> None:

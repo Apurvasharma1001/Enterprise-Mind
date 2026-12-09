@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Text
+from sqlalchemy import ARRAY, BigInteger, DateTime, ForeignKey, Identity, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models.base import Base, build_text_enum
@@ -32,6 +32,9 @@ class Repository(Base):
     stars: Mapped[int]
     license: Mapped[str | None] = mapped_column(Text)
     size_kb: Mapped[int]
+    # GitHub's languages, the one with the most code first, which the sync-worker reads for the
+    # analysis-worker; None until the first sync (D-42).
+    languages: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     etag: Mapped[str | None] = mapped_column(Text)
     last_synced_sha: Mapped[str | None] = mapped_column(Text)
     # When the facts of last_synced_sha were stored; pushed_at tells when GitHub last changed.

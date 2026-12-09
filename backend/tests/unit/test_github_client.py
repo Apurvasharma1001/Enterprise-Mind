@@ -22,7 +22,7 @@ from app.github.repository_facts import (
     RepositoryDetails,
 )
 from app.github.repository_url import RepositoryReference
-from tests.github_replies import HELLO_WORLD_ID, repository_body
+from tests.github_replies import HELLO_WORLD_ID, issue_body, repository_body
 
 pytestmark = pytest.mark.anyio
 
@@ -35,20 +35,6 @@ Handler = Callable[[httpx.Request], httpx.Response]
 def make_client(handler: Handler) -> GitHubClient:
     # MockTransport answers every request with the handler instead of sending it to GitHub.
     return GitHubClient("test-token", transport=httpx.MockTransport(handler))
-
-
-def issue_body(number: int, *, is_pull_request: bool = False) -> dict[str, object]:
-    body: dict[str, object] = {
-        "number": number,
-        "title": f"Issue {number}",
-        "state": "open",
-        "created_at": "2024-03-01T10:00:00Z",
-        "closed_at": None,
-        "milestone": None,
-    }
-    if is_pull_request:
-        body["pull_request"] = {"url": f"https://api.github.com{API_PATH}/pulls/{number}"}
-    return body
 
 
 def rate_limit_headers(remaining: int, reset_at: datetime) -> dict[str, str]:
