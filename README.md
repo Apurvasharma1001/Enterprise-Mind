@@ -104,7 +104,16 @@ cd backend
 uv run python -m app.workers.analysis_worker
 ```
 
-For each synced job it checks out the job's own commit in the clone, stores the repository's files, technologies, datasets and contributors, links contributors to people by their commit emails and GitHub usernames, and hands the job on to the index-worker of step 6 at the stage `indexing` (SRS D-43). Ctrl+C stops it; an analysis it was in the middle of runs again at the next start.
+For each synced job it checks out the job's own commit in the clone, stores the repository's files, technologies, datasets and contributors, links contributors to people by their commit emails and GitHub usernames, and hands the job on to the index-worker at the stage `indexing` (SRS D-43). Ctrl+C stops it; an analysis it was in the middle of runs again at the next start.
+
+Run the index-worker in a fourth WSL2 shell:
+
+```bash
+cd backend
+uv run python -m app.workers.index_worker
+```
+
+It finishes each analysed job: it records the job's commit and the time as the repository's last sync, shows the repository as `indexed` and sends `knowledge.updated` (SRS D-44). `GET /api/projects/{id}/repositories` shows these as `last_synced_sha`, `last_synced_at` and `sync_status`. With all three workers running, a linked repository goes from `queued` through `syncing` to `indexed`, or to `failed` if its sync fails. While a newer sync of the same repository waits or runs, an older job leaves the status to it. Chunking and embedding join the index-worker in step 6.
 
 The demo repositories live in the GitHub organization `technova-demo` (SRS D-39). Only the demo scripts write there, with `DEMO_GITHUB_TOKEN` in `.env`: a fine-grained token whose resource owner is `technova-demo`, with access to all its repositories and "Read and write" on the repository permissions Administration, Contents, Issues and Pull requests. [This link](https://github.com/settings/personal-access-tokens/new?name=technova-demo+publishing&description=EnterpriseMind+demo+scripts+only&target_name=technova-demo&expires_in=30&administration=write&contents=write&issues=write&pull_requests=write) opens GitHub's new-token form with these settings filled in, except Repository access, where you choose "All repositories". `uv run python -m scripts.check_demo_token` checks that GitHub accepts the token, that the organization exists and that the token may create repositories, without creating anything or printing the token.
 

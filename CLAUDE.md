@@ -126,7 +126,7 @@ enterprisemind/
         consumer.py             the loop every worker runs: retries, dead-letter topics
         sync_worker.py          clone or fetch, GitHub's lists, the snapshot event
         analysis_worker.py      check out the job's commit, run the analyzers, store the facts
-        index_worker.py
+        index_worker.py         finish the job: record the synced commit, knowledge.updated
     tests/
       unit/
       integration/
@@ -184,6 +184,7 @@ cd backend && uv run alembic upgrade head
 cd backend && uv run python -m scripts.create_kafka_topics    create the missing Kafka topics
 cd backend && uv run python -m app.workers.sync_worker        run the sync-worker
 cd backend && uv run python -m app.workers.analysis_worker    run the analysis-worker
+cd backend && uv run python -m app.workers.index_worker       run the index-worker
 cd backend && uv run python -m scripts.request_sync --all     request a sync of every linked repository
 cd backend && uv run pytest
 cd backend && uv run ruff check . && uv run ruff format .
