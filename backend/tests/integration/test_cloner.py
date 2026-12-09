@@ -4,6 +4,7 @@ import pytest
 
 from app.github.cloner import (
     GitCommandFailed,
+    checkout_commit,
     clone_repository,
     fetch_branch,
     has_commit,
@@ -111,6 +112,24 @@ async def test_fetch_follows_a_renamed_default_branch(source: Path, tmp_path: Pa
     head_sha = await fetch_branch(clone_path, "trunk")
 
     assert head_sha == await read_head_sha(source)
+
+
+async def test_checkout_moves_the_files_to_the_commit_it_is_given(
+    source: Path, tmp_path: Path
+) -> None:
+    clone_path = tmp_path / "clone"
+    first_sha = await clone_repository(clone_url(source), clone_path)
+    (source / "README.md").write_text("# Demo, second version\n")
+    await commit_all(source, "second commit")
+    head_sha = await fetch_branch(clone_path, "main")
+
+    # The second commit's README was never downloaded; the checkout fetches it.
+    await checkout_commit(clone_path, head_sha)
+
+    assert await read_head_sha(clone_path) == head_sha
+    assert (clone_path / "README.md").read_text() == "# Demo, second version\n"
+    await checkout_commit(clone_path, first_sha)
+    assert (clone_path / "README.md").read_text() == "# Demo\n"
 
 
 async def test_clone_holds_its_commits_but_not_unknown_ones(source: Path, tmp_path: Path) -> None:

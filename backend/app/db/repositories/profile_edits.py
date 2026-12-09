@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.access_scope import AccessScope, require_scope
 from app.db.models import User, UserCommitIdentity
 from app.db.repositories.hierarchy_edits import EditConflict, save
+from app.knowledge.contributor_links import link_contributors
 
 
 async def list_commit_emails(session: AsyncSession, scope: AccessScope) -> list[str]:
@@ -33,6 +34,8 @@ async def update_profile(
         user = await session.get_one(User, scope.user_id)
         user.github_username = changes["github_username"]
     await save(session)
+    # Both decide which contributors are this user's, in every repository already analysed.
+    await link_contributors(session)
 
 
 async def replace_commit_emails(

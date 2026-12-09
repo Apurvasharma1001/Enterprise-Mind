@@ -7,12 +7,14 @@ user's scope before it asks for a sync.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Repository, SyncJob, SyncJobStatus, SyncReason, SyncStatus
 
 FINISHED_STATUSES = (SyncJobStatus.SUCCEEDED, SyncJobStatus.FAILED)
+# The stages of a job whose sync has stored the commit it fetched.
+SYNCED_STATUSES = (SyncJobStatus.ANALYZING, SyncJobStatus.INDEXING, SyncJobStatus.SUCCEEDED)
 
 
 async def create_sync_job(
@@ -43,6 +45,25 @@ async def close_replaced_jobs(session: AsyncSession, job: SyncJob) -> None:
             error=f"replaced by sync job {job.id}",
         )
     )
+
+
+async def close_if_replaced(session: AsyncSession, job: SyncJob) -> bool:
+    """Close a job if a newer job of its repository has synced; tell whether it was closed."""
+    # The newer job fetched a later commit, whose facts would replace this job's at once. A newer
+    # job still syncing does not count, because its sync can fail and leave this commit newest.
+    newer_job_id = await session.scalar(
+        select(func.max(SyncJob.id)).where(
+            SyncJob.repository_id == job.repository_id,
+            SyncJob.id > job.id,
+            SyncJob.status.in_(SYNCED_STATUSES),
+        )
+    )
+    if newer_job_id is None:
+        return False
+    job.status = SyncJobStatus.FAILED
+    job.finished_at = datetime.now(UTC)
+    job.error = f"replaced by sync job {newer_job_id}"
+    return True
 
 
 async def fail_sync_job(session: AsyncSession, sync_job_id: int, error: str) -> None:

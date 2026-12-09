@@ -18,6 +18,7 @@ from app.db.repositories.hierarchy_edits import (
     save,
 )
 from app.db.repositories.project_edits import leave_projects_of_other_teams
+from app.knowledge.contributor_links import link_contributors
 
 NOT_ALLOWED_FOR_ROLE = {
     Role.MEMBER: (
@@ -57,6 +58,9 @@ async def create_user(
     )
     session.add(user)
     await save(session)
+    if github_username is not None:
+        # Repositories already analysed can hold commits from this login's noreply address.
+        await link_contributors(session)
     return user
 
 
@@ -72,6 +76,8 @@ async def update_user(
         await check_deactivation(session, scope, user)
     apply_user_changes(user, changes)
     await save(session)
+    if "github_username" in changes:
+        await link_contributors(session)
     if "role" in changes:
         await leave_projects_of_other_teams(session, user)
     return user

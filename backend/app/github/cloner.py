@@ -1,4 +1,4 @@
-"""Clone and fetch repositories with git and list the paths that changed (FR-10, FR-19)."""
+"""Clone, fetch and check out repositories with git, and list the paths that changed (FR-10)."""
 
 import asyncio
 import os
@@ -49,6 +49,13 @@ async def fetch_branch(clone_path: Path, branch: str) -> str:
         "fetch", "--no-tags", "origin", f"+refs/heads/{branch}:{remote_branch}", cwd=clone_path
     )
     return await read_head_sha(clone_path, remote_branch)
+
+
+async def checkout_commit(clone_path: Path, sha: str) -> None:
+    """Check out a commit, downloading the file contents that the blobless clone lacks."""
+    # --detach checks out the commit itself, not a branch. --force replaces files that a stopped
+    # checkout left half-written; nobody edits the clone's files by hand.
+    await run_git("checkout", "--force", "--detach", sha, cwd=clone_path)
 
 
 async def has_commit(clone_path: Path, sha: str) -> bool:
