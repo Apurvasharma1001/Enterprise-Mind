@@ -79,7 +79,7 @@ To try signing in, open http://localhost:8000/docs and run `POST /api/auth/login
 
 The same page edits the hierarchy with `POST` and `PATCH` on `/api/departments`, `/api/teams` and `/api/users`. Each person can change only what their role manages: the Org Manager (`meera.krishnan@technova.test`) everything, a department head their department's teams, supervisors and members, and a supervisor the members of their teams (SRS D-33). Someone added this way has no password until `uv run python -m scripts.set_demo_passwords` runs again.
 
-Each person sets their own GitHub username and commit emails with `PATCH /api/me`, for example `{"commit_emails": ["rohan.das@technova.test", "rohan@personal.test"]}`. The list replaces the stored one, and only that person sees it, in `GET /api/me` (SRS D-38). Each demo user starts with their work address.
+Each person sets their own GitHub username and commit emails with `PATCH /api/me`, for example `{"commit_emails": ["rohan.das@technova.test", "rohan@personal.test"]}`. The list replaces the stored one, and only that person sees it, in `GET /api/me` (SRS D-38). Each demo user starts with their work address. A change links the person to their commits in every repository already analysed, straight away (SRS D-43).
 
 Projects work the same way. `POST /api/projects` adds a project to a team in your scope, and `POST /api/projects/{id}/repositories` with `{"url": "https://github.com/octocat/Hello-World"}` links a public repository after one request to GitHub. A member changes only the projects they belong to; the team's supervisor, the department head and the Org Manager change every project of the team (SRS D-35). Linking also requests the repository's first sync, and the repository shows the sync status `queued` until the sync-worker starts it.
 
@@ -90,13 +90,22 @@ cd backend
 uv run python -m app.workers.sync_worker
 ```
 
-For each sync it clones or fetches the repository, stores its languages, issues and pull requests, releases and milestones, and hands the job on to the analysis-worker of step 5d at the stage `analyzing` (SRS D-42). Ctrl+C stops it; a sync it was in the middle of runs again at the next start. To request a sync of one linked repository, or of all of them, by hand:
+For each sync it clones or fetches the repository, stores its languages, issues and pull requests, releases and milestones, and hands the job on to the analysis-worker at the stage `analyzing` (SRS D-42). Ctrl+C stops it; a sync it was in the middle of runs again at the next start. To request a sync of one linked repository, or of all of them, by hand:
 
 ```bash
 uv run python -m scripts.request_sync octocat/Hello-World
 uv run python -m scripts.request_sync --all
 ```
 
+Run the analysis-worker in a third WSL2 shell. It reads the same `CLONES_PATH` and sends no GitHub API requests:
+
+```bash
+cd backend
+uv run python -m app.workers.analysis_worker
+```
+
+For each synced job it checks out the job's own commit in the clone, stores the repository's files, technologies, datasets and contributors, links contributors to people by their commit emails and GitHub usernames, and hands the job on to the index-worker of step 6 at the stage `indexing` (SRS D-43). Ctrl+C stops it; an analysis it was in the middle of runs again at the next start.
+
 The demo repositories live in the GitHub organization `technova-demo` (SRS D-39). Only the demo scripts write there, with `DEMO_GITHUB_TOKEN` in `.env`: a fine-grained token whose resource owner is `technova-demo`, with access to all its repositories and "Read and write" on the repository permissions Administration, Contents, Issues and Pull requests. [This link](https://github.com/settings/personal-access-tokens/new?name=technova-demo+publishing&description=EnterpriseMind+demo+scripts+only&target_name=technova-demo&expires_in=30&administration=write&contents=write&issues=write&pull_requests=write) opens GitHub's new-token form with these settings filled in, except Repository access, where you choose "All repositories". `uv run python -m scripts.check_demo_token` checks that GitHub accepts the token, that the organization exists and that the token may create repositories, without creating anything or printing the token.
 
-The integration tests need PostgreSQL, Redis and Kafka running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. The cloner, git history, file inventory and sync-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.
+The integration tests need PostgreSQL, Redis and Kafka running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. The cloner, git history, file inventory, repository analysis, sync-worker and analysis-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

@@ -91,10 +91,12 @@ enterprisemind/
         dataset_detector.py     data files, LFS pointers, DVC files and datasets named in text
         dataset_rules.py        patterns for datasets named in code, notebooks and READMEs
         contributors.py         each author's commits and changed files, without bots
+        repository_analysis.py  the analyzers in order over one checked-out commit
         completion_signals.py
         chunker.py
       knowledge/                Knowledge Maintenance Agent
         postgres_writer.py
+        contributor_links.py    contributors linked to users by commit email, then GitHub login
         graph_writer.py
         vector_writer.py
       retrieval/
@@ -123,7 +125,7 @@ enterprisemind/
       workers/
         consumer.py             the loop every worker runs: retries, dead-letter topics
         sync_worker.py          clone or fetch, GitHub's lists, the snapshot event
-        analysis_worker.py
+        analysis_worker.py      check out the job's commit, run the analyzers, store the facts
         index_worker.py
     tests/
       unit/
@@ -181,6 +183,7 @@ cd backend && uv run uvicorn app.main:app --reload
 cd backend && uv run alembic upgrade head
 cd backend && uv run python -m scripts.create_kafka_topics    create the missing Kafka topics
 cd backend && uv run python -m app.workers.sync_worker        run the sync-worker
+cd backend && uv run python -m app.workers.analysis_worker    run the analysis-worker
 cd backend && uv run python -m scripts.request_sync --all     request a sync of every linked repository
 cd backend && uv run pytest
 cd backend && uv run ruff check . && uv run ruff format .
