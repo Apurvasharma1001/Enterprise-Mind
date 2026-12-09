@@ -8,6 +8,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.repository_analysis import RepositoryAnalysis, analyze_clone
@@ -16,6 +17,7 @@ from app.db.models import Repository, SyncJob, SyncJobStatus
 from app.db.repositories.sync_jobs import close_if_replaced, fail_sync_job
 from app.db.session import create_database_engine, create_session_factory
 from app.events.producer import EventProducer
+from app.events.sync_status import SyncStatusChannel
 from app.events.topics import AnalysisReady, SnapshotReady, Topic
 from app.github.cloner import checkout_commit, has_commit
 from app.knowledge.contributor_links import link_contributors
@@ -36,6 +38,7 @@ class AnalysisWorker:
 
     session_factory: async_sessionmaker[AsyncSession]
     producer: EventProducer
+    status_channel: SyncStatusChannel
     clones_path: Path
 
     async def handle(self, snapshot: SnapshotReady) -> None:
@@ -61,6 +64,7 @@ class AnalysisWorker:
         async with self.session_factory() as session:
             await fail_sync_job(session, snapshot.sync_job_id, error)
             await session.commit()
+        await self.status_channel.announce(snapshot.repository_id)
 
     async def run_analysis(
         self, session: AsyncSession, job: SyncJob, head_sha: str
@@ -81,6 +85,7 @@ class AnalysisWorker:
             error = f"the clone does not hold commit {head_sha}; request a sync again"
             await fail_sync_job(session, job.id, error)
             await session.commit()
+            await self.status_channel.announce(repository.id)
             return None
         await checkout_commit(clone_path, head_sha)
         analysis = await analyze_clone(clone_path, repository.languages or [])
@@ -110,9 +115,15 @@ async def run_analysis_worker() -> None:
     settings = get_settings()
     engine = create_database_engine(settings)
     try:
-        async with EventProducer(settings.kafka_bootstrap_servers) as producer:
+        async with (
+            EventProducer(settings.kafka_bootstrap_servers) as producer,
+            Redis.from_url(settings.redis_url) as redis,
+        ):
             analysis_worker = AnalysisWorker(
-                create_session_factory(engine), producer, settings.clones_path
+                create_session_factory(engine),
+                producer,
+                SyncStatusChannel(redis),
+                settings.clones_path,
             )
             worker = Worker(
                 "analysis-worker",

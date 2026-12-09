@@ -3,7 +3,7 @@ from datetime import datetime
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.api.dependencies import DatabaseSession, GitHubApi, KafkaProducer
+from app.api.dependencies import DatabaseSession, GitHubApi, KafkaProducer, StatusChannel
 from app.auth.dependencies import CurrentScope
 from app.db.models import SyncReason, SyncStatus
 from app.db.repositories import project_edits, repository_links
@@ -62,6 +62,7 @@ async def link_repository(
     scope: CurrentScope,
     github: GitHubApi,
     producer: KafkaProducer,
+    status_channel: StatusChannel,
 ) -> RepositoryResponse:
     reference = parse_repository_url(link_request.url)
     repository = await repository_links.link_repository(
@@ -69,7 +70,7 @@ async def link_repository(
     )
     # The link and its sync job are committed together. A request Kafka does not take leaves
     # the link in place and shows the repository's sync as failed.
-    await request_sync(session, producer, repository, SyncReason.LINKED)
+    await request_sync(session, producer, status_channel, repository, SyncReason.LINKED)
     return RepositoryResponse.model_validate(repository)
 
 

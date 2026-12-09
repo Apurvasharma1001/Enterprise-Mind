@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import Project, Repository, SyncJob, SyncJobStatus, SyncReason, User
 from app.events.topics import SyncRequested, Topic
 from tests.github_replies import FakeGitHub, repository_body
+from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
 
 pytestmark = pytest.mark.anyio
@@ -58,6 +59,7 @@ async def test_linking_a_repository_saves_its_first_sync_job_and_requests_it(
     auth_header: AuthHeader,
     fake_github: FakeGitHub,
     producer: RecordingProducer,
+    status_channel: RecordingChannel,
 ) -> None:
     linked = await client.post(
         repositories_url(demo_projects["Deploy Pipeline"]),
@@ -69,6 +71,7 @@ async def test_linking_a_repository_saves_its_first_sync_job_and_requests_it(
     assert (job.reason, job.status) == (SyncReason.LINKED, SyncJobStatus.SYNCING)
     request = SyncRequested(repository_id=linked.json()["id"], sync_job_id=job.id)
     assert producer.sent == [(Topic.SYNC_REQUESTED, request)]
+    assert status_channel.announced == [linked.json()["id"]]
 
 
 async def test_link_whose_sync_request_kafka_does_not_take_shows_the_sync_failed(
@@ -79,6 +82,7 @@ async def test_link_whose_sync_request_kafka_does_not_take_shows_the_sync_failed
     auth_header: AuthHeader,
     fake_github: FakeGitHub,
     producer: RecordingProducer,
+    status_channel: RecordingChannel,
 ) -> None:
     producer.unreachable = True
 
@@ -94,6 +98,7 @@ async def test_link_whose_sync_request_kafka_does_not_take_shows_the_sync_failed
     assert job.status == SyncJobStatus.FAILED
     assert job.error is not None
     assert job.error.startswith("the sync request could not be sent")
+    assert status_channel.announced == [linked.json()["id"]]
 
 
 @pytest.mark.parametrize(("first_name", "status_code"), [("Aditi", 403), ("Vikram", 404)])

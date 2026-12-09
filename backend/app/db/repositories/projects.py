@@ -72,6 +72,23 @@ async def get_project_repository(
     return await session.scalar(query)
 
 
+async def list_repositories(session: AsyncSession, scope: AccessScope) -> Sequence[Repository]:
+    """List the repositories linked to the projects in scope, each once."""
+    require_scope(scope)
+    # The join gives a row for every project in scope that links the repository; DISTINCT keeps one.
+    query = linked_repositories(scope).distinct().order_by(Repository.owner, Repository.name)
+    return (await session.scalars(query)).all()
+
+
+async def get_repository(
+    session: AsyncSession, scope: AccessScope, repository_id: int
+) -> Repository | None:
+    """Return the repository, or None when no project in scope links it or it does not exist."""
+    require_scope(scope)
+    query = linked_repositories(scope).where(Repository.id == repository_id).distinct()
+    return await session.scalar(query)
+
+
 def linked_repositories(scope: AccessScope) -> Select[Repository]:
     # The join of SRS 3.5: repository, then the projects that link it, then their teams.
     return (

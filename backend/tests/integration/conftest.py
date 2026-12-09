@@ -12,15 +12,30 @@ from redis.asyncio import Redis
 from sqlalchemy import URL, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.api.dependencies import get_event_producer, get_github_client, get_redis, get_session
+from app.api.dependencies import (
+    get_event_producer,
+    get_github_client,
+    get_redis,
+    get_session,
+    get_status_channel,
+)
 from app.auth.tokens import create_access_token
 from app.config import Settings, get_settings
-from app.db.models import Department, Project, ProjectMember, Team, User
+from app.db.models import (
+    Department,
+    Project,
+    ProjectMember,
+    ProjectRepository,
+    Repository,
+    Team,
+    User,
+)
 from app.db.session import build_database_url
 from app.github.client import GitHubClient
 from app.main import create_app
 from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
 from tests.github_replies import FakeGitHub
+from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
@@ -133,6 +148,32 @@ async def demo_projects(
 
 
 @pytest.fixture
+async def linked_repositories(
+    session: AsyncSession, demo_projects: dict[str, Project]
+) -> dict[str, Repository]:
+    """One repository linked to each demo project, by project name."""
+    repositories = {}
+    for github_id, (project_name, project) in enumerate(demo_projects.items(), start=1):
+        name = project_name.lower().replace(" ", "-")
+        repository = Repository(
+            github_id=github_id,
+            owner="technova",
+            name=name,
+            url=f"https://github.com/technova/{name}",
+            default_branch="main",
+            is_archived=False,
+            stars=0,
+            size_kb=100,
+        )
+        session.add(repository)
+        await session.flush()
+        session.add(ProjectRepository(project_id=project.id, repository_id=repository.id))
+        repositories[project_name] = repository
+    await session.flush()
+    return repositories
+
+
+@pytest.fixture
 def auth_header() -> Callable[[User], dict[str, str]]:
     """Return a function that builds a user's Authorization header, as if they had signed in."""
     secret_key = get_settings().jwt_secret_key.get_secret_value()
@@ -160,12 +201,24 @@ def producer() -> RecordingProducer:
 
 
 @pytest.fixture
-def app(session: AsyncSession, redis: Redis, producer: RecordingProducer) -> FastAPI:
-    """The app, whose requests use the test's database session, Redis and producer."""
+def status_channel(redis: Redis) -> RecordingChannel:
+    """Keeps the repositories whose sync status the app or a worker announces, for the test."""
+    return RecordingChannel(redis)
+
+
+@pytest.fixture
+def app(
+    session: AsyncSession,
+    redis: Redis,
+    producer: RecordingProducer,
+    status_channel: RecordingChannel,
+) -> FastAPI:
+    """The app, whose requests use the test's database session, Redis, producer and channel."""
     app = create_app()
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[get_redis] = lambda: redis
     app.dependency_overrides[get_event_producer] = lambda: producer
+    app.dependency_overrides[get_status_channel] = lambda: status_channel
     return app
 
 

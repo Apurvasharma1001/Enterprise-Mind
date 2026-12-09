@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from app.api import auth, health, hierarchy, projects, repositories, users
+from app.api import auth, health, hierarchy, projects, repositories, sync_events, users
 from app.api.error_replies import add_error_replies
 from app.config import get_settings
 from app.db.session import create_database_engine, create_session_factory
@@ -36,6 +36,7 @@ def create_app() -> FastAPI:
         hierarchy.router,
         projects.router,
         repositories.router,
+        sync_events.router,
     )
     for router in routers:
         app.include_router(router, prefix="/api")

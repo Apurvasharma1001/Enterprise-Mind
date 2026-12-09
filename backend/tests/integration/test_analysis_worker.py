@@ -22,6 +22,7 @@ from app.github.cloner import clone_repository, fetch_branch, read_head_sha
 from app.workers.analysis_worker import AnalysisWorker
 from tests.git_repositories import clone_url, commit_all, create_repository, write_file
 from tests.github_replies import HELLO_WORLD_ID
+from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
 
 pytestmark = pytest.mark.anyio
@@ -46,9 +47,10 @@ async def source(tmp_path: Path) -> Path:
 def analysis_worker(
     session_factory: async_sessionmaker[AsyncSession],
     producer: RecordingProducer,
+    status_channel: RecordingChannel,
     tmp_path: Path,
 ) -> AnalysisWorker:
-    return AnalysisWorker(session_factory, producer, tmp_path / "clones")
+    return AnalysisWorker(session_factory, producer, status_channel, tmp_path / "clones")
 
 
 @pytest.fixture
@@ -136,6 +138,7 @@ async def test_analysis_stores_the_facts_links_contributors_and_moves_the_job_on
     repository: Repository,
     clone_path: Path,
     demo_users: dict[str, User],
+    status_channel: RecordingChannel,
 ) -> None:
     snapshot = await save_synced_job(session, repository, await read_head_sha(clone_path))
 
@@ -152,6 +155,8 @@ async def test_analysis_stores_the_facts_links_contributors_and_moves_the_job_on
     assert contributors.all() == [("rohan.das@technova.test", demo_users["Rohan"].id)]
     assert (await read_job(session, snapshot.sync_job_id)).status == SyncJobStatus.INDEXING
     assert producer.sent == [analysis_ready(snapshot)]
+    # The repository shows the same until the index-worker finishes the job.
+    assert status_channel.announced == []
 
 
 async def test_job_is_analysed_at_its_own_commit_while_a_newer_job_is_still_syncing(
@@ -206,6 +211,7 @@ async def test_job_replaced_by_a_newer_synced_job_is_closed_without_analysis(
     repository: Repository,
     clone_path: Path,
     newer_status: SyncJobStatus,
+    status_channel: RecordingChannel,
 ) -> None:
     head_sha = await read_head_sha(clone_path)
     snapshot = await save_synced_job(session, repository, head_sha)
@@ -222,6 +228,7 @@ async def test_job_replaced_by_a_newer_synced_job_is_closed_without_analysis(
     assert repository.sync_status == SyncStatus.SYNCING
     assert await read_file_paths(session) == []
     assert producer.sent == []
+    assert status_channel.announced == []
 
 
 async def test_snapshot_delivered_again_sends_the_event_again_without_analysing_again(
@@ -262,6 +269,7 @@ async def test_job_whose_commit_is_not_in_the_clone_fails_at_once(
     producer: RecordingProducer,
     repository: Repository,
     clone_path: Path,
+    status_channel: RecordingChannel,
 ) -> None:
     # A force push followed by git's clean-up removes a commit.
     snapshot = await save_synced_job(session, repository, UNKNOWN_SHA)
@@ -274,6 +282,7 @@ async def test_job_whose_commit_is_not_in_the_clone_fails_at_once(
     await session.refresh(repository)
     assert repository.sync_status == SyncStatus.FAILED
     assert producer.sent == []
+    assert status_channel.announced == [repository.id]
 
 
 async def test_older_job_whose_commit_is_missing_leaves_the_status_to_a_newer_job(
@@ -309,7 +318,10 @@ async def test_job_fails_at_once_when_the_clone_is_missing(
 
 
 async def test_failure_handler_closes_the_job_and_shows_the_repository_failed(
-    session: AsyncSession, analysis_worker: AnalysisWorker, repository: Repository
+    session: AsyncSession,
+    analysis_worker: AnalysisWorker,
+    repository: Repository,
+    status_channel: RecordingChannel,
 ) -> None:
     snapshot = await save_synced_job(session, repository, UNKNOWN_SHA)
     error = "GitCommandFailed: git checkout failed"
@@ -320,3 +332,4 @@ async def test_failure_handler_closes_the_job_and_shows_the_repository_failed(
     assert (job.status, job.error) == (SyncJobStatus.FAILED, error)
     await session.refresh(repository)
     assert repository.sync_status == SyncStatus.FAILED
+    assert status_channel.announced == [repository.id]

@@ -8,6 +8,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import get_settings
@@ -19,6 +20,7 @@ from app.db.repositories.sync_jobs import (
 )
 from app.db.session import create_database_engine, create_session_factory
 from app.events.producer import EventProducer
+from app.events.sync_status import SyncStatusChannel
 from app.events.topics import AnalysisReady, KnowledgeUpdated, Topic
 from app.workers.consumer import Worker, run_worker
 
@@ -31,6 +33,7 @@ class IndexWorker:
 
     session_factory: async_sessionmaker[AsyncSession]
     producer: EventProducer
+    status_channel: SyncStatusChannel
 
     async def handle(self, ready: AnalysisReady) -> None:
         """Finish the job an event names once; a job already finished has its event sent again."""
@@ -55,6 +58,7 @@ class IndexWorker:
         async with self.session_factory() as session:
             await fail_sync_job(session, ready.sync_job_id, error)
             await session.commit()
+        await self.status_channel.announce(ready.repository_id)
 
     async def finish_job(
         self, session: AsyncSession, job: SyncJob, head_sha: str
@@ -74,6 +78,7 @@ class IndexWorker:
         job.status = SyncJobStatus.SUCCEEDED
         job.finished_at = finished_at
         await session.commit()
+        await self.status_channel.announce(repository.id)
         logger.info("indexed repository %s at %s for sync job %s", repository.id, head_sha, job.id)
         return build_knowledge_updated(job, head_sha)
 
@@ -86,8 +91,13 @@ async def run_index_worker() -> None:
     settings = get_settings()
     engine = create_database_engine(settings)
     try:
-        async with EventProducer(settings.kafka_bootstrap_servers) as producer:
-            index_worker = IndexWorker(create_session_factory(engine), producer)
+        async with (
+            EventProducer(settings.kafka_bootstrap_servers) as producer,
+            Redis.from_url(settings.redis_url) as redis,
+        ):
+            index_worker = IndexWorker(
+                create_session_factory(engine), producer, SyncStatusChannel(redis)
+            )
             worker = Worker(
                 "index-worker",
                 Topic.ANALYSIS_READY,

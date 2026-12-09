@@ -8,6 +8,7 @@ Run from the backend folder, with Kafka running:
 import argparse
 import asyncio
 
+from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,7 @@ from app.db.models import ProjectRepository, Repository, SyncReason
 from app.db.session import create_database_engine, create_session_factory
 from app.events.producer import EventProducer
 from app.events.sync_requests import request_sync
+from app.events.sync_status import SyncStatusChannel
 
 
 async def find_linked_repositories(
@@ -40,10 +42,12 @@ async def request_syncs(settings: Settings, full_name: str | None) -> list[str]:
         async with (
             create_session_factory(engine)() as session,
             EventProducer(settings.kafka_bootstrap_servers) as producer,
+            Redis.from_url(settings.redis_url) as redis,
         ):
+            status_channel = SyncStatusChannel(redis)
             repositories = await find_linked_repositories(session, full_name)
             for repository in repositories:
-                await request_sync(session, producer, repository, SyncReason.RESYNC)
+                await request_sync(session, producer, status_channel, repository, SyncReason.RESYNC)
             return [
                 f"{repository.owner}/{repository.name}: {repository.sync_status}"
                 for repository in repositories

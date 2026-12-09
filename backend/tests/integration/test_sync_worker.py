@@ -26,6 +26,7 @@ from app.workers import sync_worker as sync_worker_module
 from app.workers.sync_worker import SyncWorker
 from tests.git_repositories import clone_url, commit_all, create_repository, write_file
 from tests.github_replies import HELLO_WORLD_ID, issue_body, repository_body
+from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
 
 pytestmark = pytest.mark.anyio
@@ -85,6 +86,7 @@ async def sync_worker(
     session_factory: async_sessionmaker[AsyncSession],
     github_api: FakeRepositoryApi,
     producer: RecordingProducer,
+    status_channel: RecordingChannel,
     source: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -93,7 +95,7 @@ async def sync_worker(
     monkeypatch.setattr(sync_worker_module, "build_clone_url", lambda reference: clone_url(source))
     transport = httpx.MockTransport(github_api.answer)
     async with GitHubClient("test-token", transport=transport) as github:
-        yield SyncWorker(session_factory, github, producer, tmp_path / "clones")
+        yield SyncWorker(session_factory, github, producer, status_channel, tmp_path / "clones")
 
 
 @pytest.fixture
@@ -146,6 +148,7 @@ async def test_first_sync_clones_stores_github_facts_and_asks_for_a_full_rebuild
     repository: Repository,
     source: Path,
     tmp_path: Path,
+    status_channel: RecordingChannel,
 ) -> None:
     request = await request_sync_of(session, repository)
 
@@ -163,6 +166,8 @@ async def test_first_sync_clones_stores_github_facts_and_asks_for_a_full_rebuild
     assert list(await session.scalars(select(Release.tag))) == ["v1.0"]
     assert list(await session.scalars(select(Milestone.title))) == ["v1.1"]
     assert producer.sent == [full_rebuild(request, head_sha)]
+    # Once when the sync starts and once when GitHub's details are stored.
+    assert status_channel.announced == [repository.id, repository.id]
 
 
 async def test_sync_stores_the_details_github_changed_since_the_last_sync(
@@ -317,6 +322,7 @@ async def test_repository_that_can_no_longer_be_synced_fails_its_job_at_once(
     status_code: int,
     details: object,
     error: str,
+    status_channel: RecordingChannel,
 ) -> None:
     github_api.etag = NEW_ETAG
     github_api.status_code = status_code
@@ -332,10 +338,15 @@ async def test_repository_that_can_no_longer_be_synced_fails_its_job_at_once(
     assert repository.sync_status == SyncStatus.FAILED
     assert producer.sent == []
     assert not (tmp_path / "clones").exists()
+    # Once when the sync starts and once when it fails.
+    assert status_channel.announced == [repository.id, repository.id]
 
 
 async def test_failure_handler_closes_the_job_and_shows_the_repository_failed(
-    session: AsyncSession, sync_worker: SyncWorker, repository: Repository
+    session: AsyncSession,
+    sync_worker: SyncWorker,
+    repository: Repository,
+    status_channel: RecordingChannel,
 ) -> None:
     request = await request_sync_of(session, repository)
 
@@ -345,6 +356,7 @@ async def test_failure_handler_closes_the_job_and_shows_the_repository_failed(
     assert (job.status, job.error) == (SyncJobStatus.FAILED, "GitCommandFailed: git fetch failed")
     await session.refresh(repository)
     assert repository.sync_status == SyncStatus.FAILED
+    assert status_channel.announced == [repository.id]
 
 
 async def test_failure_of_an_older_job_leaves_the_status_to_a_newer_job(

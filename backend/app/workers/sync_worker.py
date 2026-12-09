@@ -9,6 +9,7 @@ import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import get_settings
@@ -21,6 +22,7 @@ from app.db.repositories.sync_jobs import (
 )
 from app.db.session import create_database_engine, create_session_factory
 from app.events.producer import EventProducer
+from app.events.sync_status import SyncStatusChannel
 from app.events.topics import SnapshotReady, SyncRequested, Topic
 from app.github.client import (
     GitHubClient,
@@ -74,6 +76,7 @@ class SyncWorker:
     session_factory: async_sessionmaker[AsyncSession]
     github: GitHubClient
     producer: EventProducer
+    status_channel: SyncStatusChannel
     clones_path: Path
 
     async def handle(self, request: SyncRequested) -> None:
@@ -100,6 +103,7 @@ class SyncWorker:
         async with self.session_factory() as session:
             await fail_sync_job(session, request.sync_job_id, error)
             await session.commit()
+        await self.status_channel.announce(request.repository_id)
 
     async def run_sync(self, session: AsyncSession, job: SyncJob) -> SnapshotReady | None:
         """Sync the job's repository, then store its facts and the next stage in one transaction."""
@@ -107,11 +111,13 @@ class SyncWorker:
         await close_replaced_jobs(session, job)
         await update_repository_status(session, job, SyncStatus.SYNCING)
         await session.commit()
+        await self.status_channel.announce(repository.id)
         try:
             await self.refresh_details(repository)
         except RepositoryNotSyncable as error:
             await fail_sync_job(session, job.id, str(error))
             await session.commit()
+            await self.status_channel.announce(repository.id)
             return None
         head_sha, changes = await self.update_clone(repository)
         lists = await self.read_github_lists(repository)
@@ -124,6 +130,8 @@ class SyncWorker:
         job.status = SyncJobStatus.ANALYZING
         job.head_sha = head_sha
         await session.commit()
+        # GitHub's details, such as the stars or a new name, show on the repository at once.
+        await self.status_channel.announce(repository.id)
         logger.info("synced repository %s at %s for sync job %s", repository.id, head_sha, job.id)
         return build_snapshot(job, head_sha, changes)
 
@@ -230,9 +238,14 @@ async def run_sync_worker() -> None:
         async with (
             create_github_client(settings) as github,
             EventProducer(settings.kafka_bootstrap_servers) as producer,
+            Redis.from_url(settings.redis_url) as redis,
         ):
             sync_worker = SyncWorker(
-                create_session_factory(engine), github, producer, settings.clones_path
+                create_session_factory(engine),
+                github,
+                producer,
+                SyncStatusChannel(redis),
+                settings.clones_path,
             )
             worker = Worker(
                 "sync-worker",

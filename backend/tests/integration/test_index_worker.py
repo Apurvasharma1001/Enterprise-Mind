@@ -9,6 +9,7 @@ from app.db.models import Project, Repository, SyncJob, SyncJobStatus, SyncReaso
 from app.events.topics import AnalysisReady, KnowledgeUpdated, Topic
 from app.workers.index_worker import IndexWorker
 from tests.github_replies import HELLO_WORLD_ID, FakeGitHub
+from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
 
 pytestmark = pytest.mark.anyio
@@ -22,9 +23,11 @@ SECOND_SHA = "2222222222222222222222222222222222222222"
 
 @pytest.fixture
 def index_worker(
-    session_factory: async_sessionmaker[AsyncSession], producer: RecordingProducer
+    session_factory: async_sessionmaker[AsyncSession],
+    producer: RecordingProducer,
+    status_channel: RecordingChannel,
 ) -> IndexWorker:
-    return IndexWorker(session_factory, producer)
+    return IndexWorker(session_factory, producer, status_channel)
 
 
 @pytest.fixture
@@ -87,6 +90,7 @@ async def test_finished_job_records_its_commit_and_shows_the_repository_indexed(
     index_worker: IndexWorker,
     producer: RecordingProducer,
     repository: Repository,
+    status_channel: RecordingChannel,
 ) -> None:
     ready = await save_analysed_job(session, repository)
 
@@ -99,6 +103,7 @@ async def test_finished_job_records_its_commit_and_shows_the_repository_indexed(
     assert (repository.sync_status, repository.last_synced_sha) == (SyncStatus.INDEXED, FIRST_SHA)
     assert repository.last_synced_at == job.finished_at
     assert producer.sent == [knowledge_updated(ready)]
+    assert status_channel.announced == [repository.id]
 
 
 @pytest.mark.parametrize(
@@ -146,6 +151,7 @@ async def test_job_replaced_by_a_newer_job_with_stored_facts_is_closed_without_f
     producer: RecordingProducer,
     repository: Repository,
     newer_status: SyncJobStatus,
+    status_channel: RecordingChannel,
 ) -> None:
     ready = await save_analysed_job(session, repository)
     newer_job = await save_job(session, repository, newer_status, SECOND_SHA)
@@ -159,6 +165,7 @@ async def test_job_replaced_by_a_newer_job_with_stored_facts_is_closed_without_f
     await session.refresh(repository)
     assert (repository.sync_status, repository.last_synced_sha) == (SyncStatus.SYNCING, None)
     assert producer.sent == []
+    assert status_channel.announced == []
 
 
 async def test_event_delivered_again_sends_its_event_again_without_finishing_again(
@@ -192,7 +199,10 @@ async def test_event_of_a_failed_job_is_skipped(
 
 
 async def test_failure_handler_closes_the_job_and_shows_the_repository_failed(
-    session: AsyncSession, index_worker: IndexWorker, repository: Repository
+    session: AsyncSession,
+    index_worker: IndexWorker,
+    repository: Repository,
+    status_channel: RecordingChannel,
 ) -> None:
     ready = await save_analysed_job(session, repository)
     error = "OperationalError: the database closed the connection"
@@ -203,6 +213,7 @@ async def test_failure_handler_closes_the_job_and_shows_the_repository_failed(
     assert (job.status, job.error) == (SyncJobStatus.FAILED, error)
     await session.refresh(repository)
     assert repository.sync_status == SyncStatus.FAILED
+    assert status_channel.announced == [repository.id]
 
 
 async def test_failure_of_an_older_job_leaves_the_status_to_a_newer_job(
