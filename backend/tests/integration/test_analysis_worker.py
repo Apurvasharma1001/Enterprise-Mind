@@ -276,6 +276,22 @@ async def test_job_whose_commit_is_not_in_the_clone_fails_at_once(
     assert producer.sent == []
 
 
+async def test_older_job_whose_commit_is_missing_leaves_the_status_to_a_newer_job(
+    session: AsyncSession,
+    analysis_worker: AnalysisWorker,
+    repository: Repository,
+    clone_path: Path,
+) -> None:
+    snapshot = await save_synced_job(session, repository, UNKNOWN_SHA)
+    await save_job(session, repository, SyncJobStatus.SYNCING)
+
+    await analysis_worker.handle(snapshot)
+
+    assert (await read_job(session, snapshot.sync_job_id)).status == SyncJobStatus.FAILED
+    await session.refresh(repository)
+    assert repository.sync_status == SyncStatus.SYNCING
+
+
 async def test_job_fails_at_once_when_the_clone_is_missing(
     session: AsyncSession,
     analysis_worker: AnalysisWorker,

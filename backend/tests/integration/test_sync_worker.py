@@ -18,7 +18,7 @@ from app.db.models import (
     SyncStatus,
 )
 from app.db.repositories.repository_links import MAX_REPOSITORY_SIZE_KB
-from app.db.repositories.sync_jobs import create_sync_job
+from app.db.repositories.sync_jobs import create_sync_job, fail_sync_job
 from app.events.topics import SnapshotReady, SyncRequested, Topic
 from app.github.client import GitHubClient
 from app.github.cloner import read_head_sha
@@ -277,6 +277,19 @@ async def test_sync_closes_an_older_job_whose_request_was_lost(
     assert (await read_job(session, request.sync_job_id)).status == SyncJobStatus.ANALYZING
 
 
+async def test_sync_of_an_older_job_leaves_the_status_to_a_newer_waiting_job(
+    session: AsyncSession, sync_worker: SyncWorker, repository: Repository
+) -> None:
+    request = await request_sync_of(session, repository)
+    await request_sync_of(session, repository)
+
+    await sync_worker.handle(request)
+
+    assert (await read_job(session, request.sync_job_id)).status == SyncJobStatus.ANALYZING
+    await session.refresh(repository)
+    assert repository.sync_status == SyncStatus.QUEUED
+
+
 @pytest.mark.parametrize(
     ("status_code", "details", "error"),
     [
@@ -332,6 +345,39 @@ async def test_failure_handler_closes_the_job_and_shows_the_repository_failed(
     assert (job.status, job.error) == (SyncJobStatus.FAILED, "GitCommandFailed: git fetch failed")
     await session.refresh(repository)
     assert repository.sync_status == SyncStatus.FAILED
+
+
+async def test_failure_of_an_older_job_leaves_the_status_to_a_newer_job(
+    session: AsyncSession, sync_worker: SyncWorker, repository: Repository
+) -> None:
+    request = await request_sync_of(session, repository)
+    await request_sync_of(session, repository)
+
+    await sync_worker.handle_failure(request, "GitCommandFailed: git fetch failed")
+
+    assert (await read_job(session, request.sync_job_id)).status == SyncJobStatus.FAILED
+    await session.refresh(repository)
+    assert repository.sync_status == SyncStatus.QUEUED
+
+
+async def test_new_job_shows_queued_over_a_status_saved_after_the_repository_was_read(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    repository: Repository,
+) -> None:
+    first_request = await request_sync_of(session, repository)
+    # A worker fails the first job after the test's session read the repository as queued.
+    async with session_factory() as worker_session:
+        error = "GitCommandFailed: git fetch failed"
+        await fail_sync_job(worker_session, first_request.sync_job_id, error)
+        await worker_session.commit()
+
+    await request_sync_of(session, repository)
+
+    stored_status = await session.scalar(
+        select(Repository.sync_status).where(Repository.id == repository.id)
+    )
+    assert stored_status == SyncStatus.QUEUED
 
 
 async def test_failure_handler_leaves_a_finished_job_as_it_was(

@@ -14,7 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config import get_settings
 from app.db.models import Repository, SyncJob, SyncJobStatus, SyncStatus
 from app.db.repositories.repository_links import MAX_REPOSITORY_SIZE_KB, MAX_REPOSITORY_SIZE_MB
-from app.db.repositories.sync_jobs import close_replaced_jobs, fail_sync_job
+from app.db.repositories.sync_jobs import (
+    close_replaced_jobs,
+    fail_sync_job,
+    update_repository_status,
+)
 from app.db.session import create_database_engine, create_session_factory
 from app.events.producer import EventProducer
 from app.events.topics import SnapshotReady, SyncRequested, Topic
@@ -101,7 +105,7 @@ class SyncWorker:
         """Sync the job's repository, then store its facts and the next stage in one transaction."""
         repository = await session.get_one(Repository, job.repository_id)
         await close_replaced_jobs(session, job)
-        repository.sync_status = SyncStatus.SYNCING
+        await update_repository_status(session, job, SyncStatus.SYNCING)
         await session.commit()
         try:
             await self.refresh_details(repository)

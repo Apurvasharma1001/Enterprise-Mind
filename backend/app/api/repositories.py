@@ -29,6 +29,7 @@ class RepositoryResponse(BaseModel):
     size_kb: int
     sync_status: SyncStatus
     last_synced_sha: str | None
+    last_synced_at: datetime | None
 
 
 class RepositoryLinkRequest(BaseModel):
