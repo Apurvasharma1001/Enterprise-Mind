@@ -41,6 +41,7 @@ enterprisemind/
     workflows/                  CI: lint, type check and tests
   docs/
     SRS.md
+    demo_runbook.md             how to run the Phase 1 demo
     diagrams/
   backend/
     pyproject.toml
