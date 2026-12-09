@@ -34,6 +34,8 @@ class Repository(Base):
     size_kb: Mapped[int]
     etag: Mapped[str | None] = mapped_column(Text)
     last_synced_sha: Mapped[str | None] = mapped_column(Text)
+    # When the facts of last_synced_sha were stored; pushed_at tells when GitHub last changed.
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sync_status: Mapped[SyncStatus] = mapped_column(
         build_text_enum(SyncStatus, "sync_status"), server_default=SyncStatus.QUEUED.value
     )

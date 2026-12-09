@@ -21,6 +21,17 @@ TABLES = {
     "repositories",
     "project_repositories",
     "user_commit_identities",
+    "sync_jobs",
+    "issues",
+    "releases",
+    "milestones",
+    "repo_files",
+    "technologies",
+    "repo_technologies",
+    "datasets",
+    "repo_datasets",
+    "contributors",
+    "contributor_files",
 }
 # Written against the schema of revision 0001, in which a supervisor has no department.
 INSERT_SUPERVISOR_WITH_TEAM = """
