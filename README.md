@@ -104,7 +104,7 @@ cd backend
 uv run python -m app.workers.analysis_worker
 ```
 
-For each synced job it checks out the job's own commit in the clone, stores the repository's files, technologies, datasets and contributors, links contributors to people by their commit emails and GitHub usernames, and hands the job on to the index-worker at the stage `indexing` (SRS D-43). Ctrl+C stops it; an analysis it was in the middle of runs again at the next start.
+For each synced job it checks out the job's own commit in the clone, stores the repository's files, technologies, datasets and contributors, links contributors to people by their commit emails and GitHub usernames, and hands the job on to the index-worker at the stage `indexing` (SRS D-43). Tests and their fixtures count as files but not as technologies or datasets, and a loader call written in a comment, or in a document other than a README, does not count as using a dataset (SRS D-46). Ctrl+C stops it; an analysis it was in the middle of runs again at the next start.
 
 Run the index-worker in a fourth WSL2 shell:
 
