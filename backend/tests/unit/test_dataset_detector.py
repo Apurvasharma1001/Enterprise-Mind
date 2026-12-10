@@ -102,11 +102,40 @@ def test_dataset_is_kept_once_per_evidence_file_at_its_first_line(tmp_path: Path
 def test_only_code_notebooks_scripts_and_documents_are_searched(tmp_path: Path) -> None:
     paths = ["README.txt", "app.js", "guide.rst", "notes.txt"]
     for path in paths:
-        write_file(tmp_path / path, 'crops = pd.read_csv("crops.csv")\n')
+        write_file(tmp_path / path, "Crops: https://www.kaggle.com/datasets/owner/crops\n")
 
     assert describe_datasets(detect_datasets(tmp_path, paths)) == [
-        "README.txt:1 local_file pandas_reader crops.csv",
-        "guide.rst:1 local_file pandas_reader crops.csv",
+        "README.txt:1 kaggle dataset_link owner/crops",
+        "guide.rst:1 kaggle dataset_link owner/crops",
+    ]
+
+
+def test_calls_and_commands_on_comment_lines_do_not_count_but_links_do(tmp_path: Path) -> None:
+    copy_fixture("prepare_data.py.fixture", tmp_path / "src" / "prepare_data.py")
+    write_file(
+        tmp_path / "scripts" / "get_data.sh",
+        "# kaggle datasets download rajanand/rainfall-in-india\n"
+        "kaggle datasets download abhinand05/crop-production-in-india\n",
+    )
+    paths = ["scripts/get_data.sh", "src/prepare_data.py"]
+
+    assert describe_datasets(detect_datasets(tmp_path, paths)) == [
+        "scripts/get_data.sh:2 kaggle kaggle_download abhinand05/crop-production-in-india",
+        "src/prepare_data.py:6 kaggle dataset_link atharvaingle/crop-recommendation-dataset",
+        "src/prepare_data.py:7 local_file pandas_reader crops.csv",
+        "src/prepare_data.py:10 local_file pandas_reader soil.xlsx",
+    ]
+
+
+def test_documents_other_than_readmes_count_only_dataset_links(tmp_path: Path) -> None:
+    copy_fixture("design_notes.md.fixture", tmp_path / "docs" / "loader_design.md")
+    copy_fixture("design_notes.md.fixture", tmp_path / "data" / "README.md")
+    paths = ["data/README.md", "docs/loader_design.md"]
+
+    assert describe_datasets(detect_datasets(tmp_path, paths)) == [
+        "data/README.md:3 local_file pandas_reader crops.csv",
+        "data/README.md:6 kaggle dataset_link rajanand/rainfall-in-india",
+        "docs/loader_design.md:6 kaggle dataset_link rajanand/rainfall-in-india",
     ]
 
 

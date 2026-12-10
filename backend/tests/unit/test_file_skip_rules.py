@@ -5,6 +5,7 @@ import pytest
 from app.analysis.file_inventory import (
     BINARY_CHECK_BYTES,
     MAX_FILE_SIZE_BYTES,
+    is_test_path,
     is_vendored_or_generated,
     measure_text_files,
 )
@@ -43,3 +44,29 @@ def test_files_over_one_megabyte_and_binary_files_are_left_out(tmp_path: Path) -
         "limit.txt": MAX_FILE_SIZE_BYTES,
         "late-nul.txt": BINARY_CHECK_BYTES + 1,
     }
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "tests/unit/test_dataset_rules.py",
+        "backend/tests/fixtures/manifests/Dockerfile.fixture",
+        "src/test/java/com/example/AppTest.java",
+        "Tests/data/sample.csv",
+        "parser/testdata/go.mod",
+        "web/src/__tests__/loaders.json",
+        "lint/__fixtures__/project/package.json",
+        "app/test_settings.py",
+        "app/models_test.py",
+        "conftest.py",
+    ],
+)
+def test_files_in_test_or_fixture_folders_and_pytest_files_are_test_paths(path: str) -> None:
+    assert is_test_path(path)
+
+
+@pytest.mark.parametrize(
+    "path", ["data/test.csv", "src/testing.py", "contest/requirements.txt", "docs/tests.md"]
+)
+def test_a_test_split_and_names_that_only_contain_test_are_not_test_paths(path: str) -> None:
+    assert not is_test_path(path)

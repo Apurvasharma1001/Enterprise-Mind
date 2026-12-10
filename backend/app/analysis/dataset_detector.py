@@ -10,6 +10,10 @@ DATA_FILE_SUFFIXES = frozenset({".csv", ".tsv", ".parquet", ".xlsx", ".xls"})
 DATA_FOLDER_SUFFIXES = frozenset({".json", ".jsonl"})
 DATA_FOLDERS = frozenset({"data", "dataset", "datasets"})
 SEARCHED_SUFFIXES = frozenset({".py", ".ipynb", ".sh", ".md", ".rst"})
+DOCUMENT_SUFFIXES = frozenset({".md", ".rst"})
+# Python and shell scripts start a comment with "#". In a notebook's raw JSON a comment in a code
+# cell looks like a Markdown heading, so notebooks keep calls on every line.
+HASH_COMMENT_SUFFIXES = frozenset({".py", ".sh"})
 # Saved plots can take a notebook well past the inventory's 1 MB while its code stays small.
 MAX_SEARCHED_FILE_BYTES = 10 * 1024 * 1024
 # git runs without Git LFS (D-34), so a file stored in LFS stays the small pointer file that
@@ -49,9 +53,13 @@ def detect_in_file(clone_path: Path, path: str) -> list[DetectedDataset]:
     if is_searched(path) and (clone_path / path).stat().st_size <= MAX_SEARCHED_FILE_BYTES:
         # A stray byte that is not UTF-8 should not hide the rest of the file.
         text = (clone_path / path).read_text(encoding="utf-8", errors="replace")
+        # A link names where data comes from wherever it is written, but a loader call or a
+        # download command shows use only where code runs it or a README says to (D-46).
+        link_only_lines = find_link_only_lines(path, text)
         return [
             DetectedDataset(mention.name, mention.kind, path, mention.line, mention.rule)
             for mention in find_dataset_mentions(text)
+            if mention.rule is DetectionRule.DATASET_LINK or mention.line not in link_only_lines
         ]
     return []
 
@@ -67,8 +75,26 @@ def is_data_file(path: str) -> bool:
 
 def is_searched(path: str) -> bool:
     """Tell whether a file's text is searched for datasets: code, notebooks and documents."""
+    return PurePosixPath(path.lower()).suffix in SEARCHED_SUFFIXES or is_readme(path)
+
+
+def is_readme(path: str) -> bool:
+    """Tell whether a file is a README, such as README.md, readme.rst or a plain README."""
+    return PurePosixPath(path.lower()).name.startswith("readme")
+
+
+def find_link_only_lines(path: str, text: str) -> set[int]:
+    """Find the lines where only links count: comment lines, and documents other than READMEs."""
     lowercase_path = PurePosixPath(path.lower())
-    return lowercase_path.suffix in SEARCHED_SUFFIXES or lowercase_path.name.startswith("readme")
+    lines = text.split("\n")
+    if lowercase_path.suffix in DOCUMENT_SUFFIXES and not is_readme(path):
+        return set(range(1, len(lines) + 1))
+    if lowercase_path.suffix in HASH_COMMENT_SUFFIXES:
+        # A comment after code on the same line is rare, and finding one needs a tokenizer.
+        return {
+            number for number, line in enumerate(lines, start=1) if line.lstrip().startswith("#")
+        }
+    return set()
 
 
 def is_lfs_pointer(file_path: Path) -> bool:

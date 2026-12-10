@@ -6,7 +6,12 @@ from pathlib import Path
 
 from app.analysis.contributors import Contributor, summarize_contributors
 from app.analysis.dataset_detector import DetectedDataset, detect_datasets
-from app.analysis.file_inventory import InventoryFile, build_file_inventory, list_tracked_files
+from app.analysis.file_inventory import (
+    InventoryFile,
+    build_file_inventory,
+    is_test_path,
+    list_tracked_files,
+)
 from app.analysis.manifests.reader import read_manifests
 from app.analysis.technologies import DetectedTechnology, detect_technologies
 from app.github.git_history import Commit, read_history
@@ -46,11 +51,14 @@ def analyze_files(
     file_paths = [file.path for file in files]
     # Manifests are read among the inventory's files (D-36). Datasets are looked for in every
     # tracked file, as data often sits in the binary and large files the inventory leaves out
-    # (D-37).
-    dependencies = read_manifests(clone_path, file_paths)
+    # (D-37). Both leave out the tests, whose manifests and data are made up for the code under
+    # test rather than used by the project; the inventory and the contributors keep them (D-46).
+    paths_for_manifests = [path for path in file_paths if not is_test_path(path)]
+    paths_for_datasets = [path for path in tracked_paths if not is_test_path(path)]
+    dependencies = read_manifests(clone_path, paths_for_manifests)
     return RepositoryAnalysis(
         files=files,
         technologies=detect_technologies(dependencies, languages),
-        datasets=detect_datasets(clone_path, tracked_paths),
+        datasets=detect_datasets(clone_path, paths_for_datasets),
         contributors=summarize_contributors(history, set(file_paths)),
     )

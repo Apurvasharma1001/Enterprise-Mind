@@ -2,7 +2,8 @@
 
 import asyncio
 from dataclasses import dataclass
-from pathlib import Path
+from fnmatch import fnmatchcase
+from pathlib import Path, PurePosixPath
 
 from app.analysis.languages import detect_language
 from app.github.cloner import run_git
@@ -13,6 +14,11 @@ SKIPPED_FOLDERS = frozenset(
     {"node_modules", "venv", ".venv", "dist", "build", "__pycache__", "vendor", "target"}
 )
 MINIFIED_SUFFIXES = (".min.js", ".min.css")
+# Folders that hold tests or the made-up files they read: test and tests in most languages,
+# testdata in Go, fixtures in pytest, Ruby and JavaScript, and __tests__ and __fixtures__ in Jest.
+TEST_FOLDERS = frozenset({"test", "tests", "testdata", "fixtures", "__tests__", "__fixtures__"})
+# pytest collects tests from files named like the first two, and conftest.py holds its fixtures.
+TEST_FILE_PATTERNS = ("test_*.py", "*_test.py", "conftest.py")
 MAX_FILE_SIZE_BYTES = 1024 * 1024
 # git calls a file binary when its first 8,000 bytes hold a NUL byte; the inventory agrees.
 BINARY_CHECK_BYTES = 8000
@@ -68,6 +74,15 @@ def is_vendored_or_generated(path: str) -> bool:
     """Tell whether a path is minified or inside installed packages or build output."""
     folders = path.split("/")[:-1]
     return path.endswith(MINIFIED_SUFFIXES) or any(folder in SKIPPED_FOLDERS for folder in folders)
+
+
+def is_test_path(path: str) -> bool:
+    """Tell whether a path belongs to the tests: a test or fixture folder, or a pytest file."""
+    lowercase_path = PurePosixPath(path.lower())
+    in_test_folder = not TEST_FOLDERS.isdisjoint(lowercase_path.parent.parts)
+    return in_test_folder or any(
+        fnmatchcase(lowercase_path.name, pattern) for pattern in TEST_FILE_PATTERNS
+    )
 
 
 def measure_text_files(clone_path: Path, paths: list[str]) -> dict[str, int]:

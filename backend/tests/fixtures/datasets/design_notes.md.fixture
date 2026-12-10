@@ -1,0 +1,6 @@
+# How the loader reads the data
+
+The loader calls `pd.read_csv("data/crops.csv")` once per season and keeps the districts
+that report a yield.
+
+Rainfall comes from https://www.kaggle.com/datasets/rajanand/rainfall-in-india.

@@ -11,6 +11,7 @@ from tests.git_repositories import commit_all, create_repository, write_file
 pytestmark = pytest.mark.anyio
 
 OCTOCAT = "Octo Cat <583231+octocat@users.noreply.github.com>"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 @pytest.fixture
@@ -74,3 +75,26 @@ async def test_datasets_are_found_in_files_the_inventory_leaves_out(tmp_path: Pa
 
     assert analysis.files == []
     assert [dataset.evidence_path for dataset in analysis.datasets] == ["sales.xlsx"]
+
+
+async def test_tests_and_fixtures_are_inventoried_but_name_no_technologies_or_datasets(
+    tmp_path: Path,
+) -> None:
+    repository_path = await create_repository(tmp_path / "clone")
+    # The root and the tests hold the same Dockerfile and README; only the root's copies count.
+    fixture_of_path = {
+        "Dockerfile": "manifests/Dockerfile.fixture",
+        "README.md": "datasets/README.md.fixture",
+        "tests/fixtures/manifests/Dockerfile.fixture": "manifests/Dockerfile.fixture",
+        "tests/fixtures/datasets/README.md.fixture": "datasets/README.md.fixture",
+        "tests/test_training.py": "datasets/train_model.py.fixture",
+    }
+    for path, fixture_path in fixture_of_path.items():
+        write_file(repository_path / path, (FIXTURES / fixture_path).read_text())
+    await commit_all(repository_path, "add the code and its tests")
+
+    analysis = await analyze_clone(repository_path, [])
+
+    assert sorted(file.path for file in analysis.files) == sorted(fixture_of_path)
+    assert {technology.evidence_path for technology in analysis.technologies} == {"Dockerfile"}
+    assert {dataset.evidence_path for dataset in analysis.datasets} == {"README.md"}

@@ -1,0 +1,10 @@
+"""Clean the crop data before training."""
+
+import pandas as pd
+from torchvision import datasets
+
+# Source: https://www.kaggle.com/datasets/atharvaingle/crop-recommendation-dataset
+crops = pd.read_csv("data/crops.csv")
+# crops = pd.read_csv("data/crops_2019.csv")
+# datasets.MNIST(root, download=True) would fetch digits, which this model does not need.
+soil = pd.read_excel("data/soil.xlsx")
