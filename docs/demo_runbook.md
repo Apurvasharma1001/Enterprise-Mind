@@ -357,7 +357,7 @@ datasets pytorch/examples
 contributors pytorch/examples
 ```
 
-Say: technologies come from nine kinds of manifest and from GitHub's languages (FR-12); datasets come from data files and from loader calls such as `pd.read_csv` and torchvision's `MNIST` (FR-13). Every row keeps the file, and for datasets the line, that shows it; those references become the citations of answers in step 7. `drinks1.csv` is found twice, as a file in `data/` and where a notebook reads it. Vendored, generated and binary files are skipped (FR-11). Contributors come from git history (FR-15), one row per commit identity; `Soumith Chintala` and `soumith` are most likely one person with two commit email addresses, which is why people list their commit emails on their profile (FR-08).
+Say: technologies come from nine kinds of manifest and from GitHub's languages (FR-12); datasets come from data files and from loader calls such as `pd.read_csv` and torchvision's `MNIST` (FR-13). Every row keeps the file, and for datasets the line, that shows it; those references become the citations of answers in step 7. `drinks1.csv` is found twice, as a file in `data/` and where a notebook reads it. Vendored, generated and binary files are skipped (FR-11). Test folders and fixtures are left out as well, and so are loader calls on comment lines and, in documents other than READMEs, everything but links (D-46). Contributors come from git history (FR-15), one row per commit identity; `Soumith Chintala` and `soumith` are most likely one person with two commit email addresses, which is why people list their commit emails on their profile (FR-08).
 
 ### 6. Re-sync
 
@@ -386,14 +386,14 @@ Say: every function that reads knowledge has a test that it returns nothing out 
 
 ## Measured in the dry run
 
-One run on 2026-12-10 on this laptop, with a new database and no clones. Repositories linked together sync one after another, so their times include waiting behind the ones before them. Sizes are GitHub's.
+One run on 2026-12-10 on this laptop, with a new database and no clones. Repositories linked together sync one after another, so their times include waiting behind the ones before them. Sizes are GitHub's. The technologies and datasets columns were counted again after D-46 on the same commits; only EnterpriseMind changed, from 23 technologies and 15 datasets that came from its own tests and examples.
 
 | Repository | Size | Files | Technologies | Datasets | Contributors | Issues and pull requests | Request to `indexed` |
 |---|---|---|---|---|---|---|---|
 | stripe-samples/accept-a-payment | 33.8 MB | 629 | 110 | 0 | 52 | 1,000 (the cap) | 22.7 s |
 | justmarkham/pandas-videos | 1.9 MB | 27 | 1 | 25 | 1 | 11 | 29.2 s |
 | pytorch/examples | 41.8 MB | 224 | 27 | 2 | 302 | 1,000 (the cap) | 48.9 s |
-| Apurvasharma1001/Enterprise-Mind | 0.6 MB | 190 | 23 | 15 | 1 | 0 | 6.3 s |
+| Apurvasharma1001/Enterprise-Mind | 0.6 MB | 190 | 21 | 0 | 1 | 0 | 6.3 s |
 | Re-sync of Enterprise-Mind, no new commits | | | | | | | 3.7 s |
 
 - Peak memory of the processes (VmHWM): API 156 MiB, sync-worker 135 MiB, analysis-worker 84 MiB, index-worker 77 MiB; together about 450 MiB, within the 1.0 GB budget for the backend API and workers (SRS Appendix B.3).
@@ -403,7 +403,7 @@ One run on 2026-12-10 on this laptop, with a new database and no clones. Reposit
 
 ## Questions you may be asked
 
-- **Why does EnterpriseMind show datasets and a Node.js technology?** They are the examples written for its own detectors. 13 of its 15 datasets appear only in `backend/tests/`; MNIST also appears in a comment in `backend/app/analysis/dataset_rules.py`, and `crops.csv` in an example in the SRS. Node.js and the uv image come from a test fixture, `backend/tests/fixtures/manifests/Dockerfile.fixture`. The analysers read tests, comments and documentation like any other text. Leaving test folders out of the analysis would remove most of these.
+- **Why does EnterpriseMind show no datasets, when its tests are full of dataset names?** Those names are the examples written for its own detectors. Since D-46 the analysers leave out test folders, fixtures and pytest files, loader calls and download commands on comment lines, and everything but links in documents other than READMEs. Before that, EnterpriseMind showed 15 datasets, and Node.js and the uv image among 23 technologies, all from its tests, one comment and one example in the SRS. Its file inventory and contributors still include the tests.
 - **Why exactly 1,000 issues and pull requests?** The GitHub client reads at most 10 pages of 100 for each list, the newest first, to stay within the rate limit, and logs a warning when it stops (`MAX_PAGES` in `app/github/client.py`).
 - **Why does the same person appear twice in contributors?** A contributor is one commit identity. Someone who committed with two email addresses appears twice until they list both on their profile (FR-08); both rows then link to them. `files_touched` counts only files that still exist in the repository.
 - **Why 404 rather than 403 for another team's project?** A 403 would confirm that the project exists. Out-of-scope items are answered exactly like missing ones (FR-52).
