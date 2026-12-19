@@ -1,0 +1,47 @@
+from datetime import UTC, datetime, timedelta
+
+import jwt
+from fastapi.testclient import TestClient
+
+PASSWORD = "correct horse"
+
+
+def sign_up(client: TestClient) -> None:
+    client.post("/users", json={"email": "asha@example.com", "password": PASSWORD})
+
+
+def test_login_returns_an_access_token_for_the_user(client: TestClient) -> None:
+    sign_up(client)
+
+    response = client.post("/login", json={"email": "asha@example.com", "password": PASSWORD})
+    access_token = response.json()["access_token"]
+    me = client.get("/users/me", headers={"Authorization": f"Bearer {access_token}"})
+
+    assert response.status_code == 200
+    assert me.json() == {"id": 1, "email": "asha@example.com"}
+
+
+def test_login_refuses_a_wrong_password(client: TestClient) -> None:
+    sign_up(client)
+
+    response = client.post("/login", json={"email": "asha@example.com", "password": "wrong horse"})
+
+    assert response.status_code == 401
+
+
+def test_login_refuses_an_unknown_email(client: TestClient) -> None:
+    response = client.post("/login", json={"email": "nobody@example.com", "password": PASSWORD})
+
+    assert response.status_code == 401
+
+
+def test_token_signed_with_another_secret_is_refused(client: TestClient) -> None:
+    sign_up(client)
+    expiry = datetime.now(UTC) + timedelta(minutes=5)
+    forged = jwt.encode(
+        {"sub": "1", "exp": expiry}, "another-secret-that-is-at-least-32-bytes", algorithm="HS256"
+    )
+
+    response = client.get("/users/me", headers={"Authorization": f"Bearer {forged}"})
+
+    assert response.status_code == 401

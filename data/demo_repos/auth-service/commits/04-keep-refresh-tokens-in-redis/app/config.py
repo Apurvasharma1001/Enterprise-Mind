@@ -1,0 +1,18 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env")
+
+    database_url: str = "postgresql+psycopg://auth:auth@localhost:5432/auth"
+    redis_url: str = "redis://localhost:6379/0"
+    jwt_secret: str
+    access_token_minutes: int = 15
+    refresh_token_days: int = 14
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,10 @@
+author = "aditi.rao@technova.test"
+date = 2026-04-08T14:20:00+05:30
+branch = "refresh-tokens"
+message = '''
+Keep refresh tokens in Redis
+
+Login now also returns a refresh token: 32 random bytes, kept in
+Redis for 14 days under the token's SHA-256 hash, so a copy of the
+Redis data cannot be used to log in.
+'''

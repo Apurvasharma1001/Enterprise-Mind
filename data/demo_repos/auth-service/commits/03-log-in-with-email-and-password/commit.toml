@@ -1,0 +1,15 @@
+author = "rohan.das@technova.test"
+date = 2026-03-25T11:45:00+05:30
+message = '''
+Log in with email and password
+
+POST /login checks the password against its Argon2 hash and returns a
+JWT access token that lasts 15 minutes. GET /users/me returns the
+user a token belongs to.
+
+Tokens are signed with HS256 and the secret in JWT_SECRET. Decoding
+names that one algorithm and requires an expiry, so a token signed
+some other way, or one that never expires, is refused.
+
+Fixes #1
+'''

@@ -1,0 +1,13 @@
+author = "aditi.rao@technova.test"
+date = 2026-04-15T16:10:00+05:30
+branch = "refresh-tokens"
+message = '''
+Add token refresh and logout
+
+POST /token/refresh takes the refresh token out of Redis with GETDEL
+and returns a new access token and refresh token, so each refresh
+token works once, even when two requests send it at the same moment.
+POST /logout deletes the refresh token.
+
+The tests use fakeredis.
+'''

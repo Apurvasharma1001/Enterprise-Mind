@@ -1,0 +1,127 @@
+# The Auth Service story (D-47): a FastAPI service of the Platform team that logs users in with
+# Argon2 password hashes and JWT access tokens, adds refresh tokens in Redis on a branch merged
+# as pull request 5, locks out repeated failed logins after password guessing in July (pull
+# request 6), raises its Argon2 cost, and is finished at v1.1.0 with every issue and milestone
+# closed. The people are the made-up ones of data/seed/hierarchy.toml.
+name = "auth-service"
+description = "Logs users in to TechNova's services and issues their access tokens. EnterpriseMind demo data: TechNova and its people are fictional."
+topics = ["authentication", "fastapi", "jwt", "redis", "enterprisemind-demo"]
+
+[[milestones]]
+title = "v1.0"
+description = "Sign-up, login with access tokens, refresh tokens and logout"
+due_on = 2026-05-15
+state = "closed"
+
+[[milestones]]
+title = "v1.1"
+description = "Protection against password guessing"
+due_on = 2026-09-30
+state = "closed"
+
+[[issues]]
+number = 1
+title = "Log in with email and password"
+labels = ["enhancement"]
+milestone = "v1.0"
+state = "closed"
+body = '''
+The web shop and the staff tools each keep their own passwords. Both should log users in through this service instead.
+
+- POST /users signs a user up with an email and a password.
+- POST /login checks the password and returns an access token that names the user and expires after 15 minutes.
+- Passwords are stored only as Argon2 hashes.
+'''
+
+[[issues]]
+number = 2
+title = "Keep users logged in with refresh tokens"
+labels = ["enhancement"]
+milestone = "v1.0"
+state = "closed"
+body = '''
+Access tokens expire after 15 minutes, so the web shop asks customers for their password again several times a day.
+
+- Login also returns a refresh token that lasts 14 days.
+- POST /token/refresh swaps a refresh token for a new access token and a new refresh token, and the old refresh token stops working.
+- POST /logout ends a refresh token at once.
+'''
+
+[[issues]]
+number = 3
+title = "Lock out repeated failed logins"
+labels = ["enhancement"]
+milestone = "v1.1"
+state = "closed"
+body = '''
+On 2 July POST /login received about 4,000 attempts in one hour for the support team's staff account, each with a different password. Nothing slows such guessing down.
+
+- After 5 failed logins for an email within 15 minutes, refuse logins for that email for 15 minutes, with 429 and a Retry-After header.
+- A successful login clears the count.
+'''
+
+[[issues]]
+number = 4
+title = "Raise the Argon2 cost"
+labels = ["enhancement"]
+milestone = "v1.1"
+state = "closed"
+body = '''
+v1.0.0 hashes passwords with Argon2id at 19 MiB, 2 passes and 1 lane, the lowest cost OWASP recommends, because the first server had only 1 GB of memory. The service now runs on the shared platform nodes, which have room for more.
+
+- Hash new passwords with the low-memory profile of RFC 9106: 64 MiB, 3 passes and 4 lanes.
+- Rehash an existing password with the new parameters at its user's next login, the only time the password is known.
+'''
+
+[[pull_requests]]
+number = 5
+title = "Refresh tokens and logout"
+head = "refresh-tokens"
+milestone = "v1.0"
+body = '''
+Login now returns a refresh token next to the access token, as #2 asks.
+
+- Refresh tokens are 32 random bytes that last 14 days in Redis, which keeps only their SHA-256 hash
+- POST /token/refresh takes a refresh token with GETDEL, so each one works once, and returns a new pair
+- POST /logout deletes a refresh token
+- Tests run on fakeredis
+
+Closes #2.
+'''
+
+[[pull_requests]]
+number = 6
+title = "Lock out repeated failed logins"
+head = "login-lockout"
+milestone = "v1.1"
+body = '''
+Counts failed logins per email in Redis, as #3 asks.
+
+- The fifth failure within 15 minutes locks the email for 15 minutes
+- A locked email gets 429 with Retry-After before its password is checked
+- A successful login clears the count
+
+Closes #3.
+'''
+
+[[releases]]
+tag = "v1.0.0"
+name = "v1.0.0"
+body = '''
+The first release.
+
+- Sign-up, with passwords stored as Argon2 hashes
+- Login with JWT access tokens (#1)
+- Refresh tokens in Redis, and logout (#5)
+- Dockerfile and compose file for local runs
+'''
+
+[[releases]]
+tag = "v1.1.0"
+name = "v1.1.0"
+body = '''
+Protection against password guessing.
+
+- Repeated failed logins lock an email for 15 minutes (#6)
+- New passwords are hashed with a higher Argon2 cost, and older hashes are upgraded at login (#4)
+'''

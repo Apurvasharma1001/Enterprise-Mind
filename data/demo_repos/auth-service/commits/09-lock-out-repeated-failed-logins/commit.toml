@@ -1,0 +1,12 @@
+author = "rohan.das@technova.test"
+date = 2026-07-07T10:40:00+05:30
+branch = "login-lockout"
+message = '''
+Lock an email after repeated failed logins
+
+Each failed login adds to a count per email in Redis. The fifth
+failure within 15 minutes locks the email for 15 minutes: POST /login
+then answers 429 with Retry-After before it checks the password, so
+guessing costs no Argon2 work and a right guess is not confirmed. A
+successful login clears the count.
+'''

@@ -1,0 +1,8 @@
+author = "kavya.iyer@technova.test"
+date = 2026-07-14T17:15:00+05:30
+merge = "login-lockout"
+message = '''
+Merge pull request #6 from technova-demo/login-lockout
+
+Lock out repeated failed logins
+'''

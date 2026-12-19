@@ -1,0 +1,9 @@
+author = "rohan.das@technova.test"
+date = 2026-04-29T12:00:00+05:30
+message = '''
+Add Docker files
+
+docker compose up starts the service with PostgreSQL 16 and Redis 7.
+JWT_SECRET comes from .env, which .env.example describes, and compose
+refuses to start without it.
+'''

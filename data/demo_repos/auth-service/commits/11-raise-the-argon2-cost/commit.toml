@@ -1,0 +1,13 @@
+author = "aditi.rao@technova.test"
+date = 2026-08-26T12:30:00+05:30
+message = '''
+Raise the Argon2 cost and rehash at login
+
+New passwords are hashed with the low-memory profile of RFC 9106:
+64 MiB, 3 passes and 4 lanes, up from 19 MiB, 2 passes and 1 lane.
+Each hash records its parameters, so a hash from v1.0.0 is found at
+its user's next login and made again from the password, which is
+known only then.
+
+Fixes #4
+'''

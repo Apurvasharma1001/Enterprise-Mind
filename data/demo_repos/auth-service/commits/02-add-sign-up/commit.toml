@@ -1,0 +1,11 @@
+author = "aditi.rao@technova.test"
+date = 2026-03-17T15:00:00+05:30
+message = '''
+Add sign-up
+
+POST /users creates a user from an email and a password of at least
+10 characters. Emails are stored in lower case, so one address cannot
+sign up twice with different capitals.
+
+The tests run on SQLite in memory.
+'''

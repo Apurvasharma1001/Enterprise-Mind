@@ -1,0 +1,10 @@
+author = "rohan.das@technova.test"
+date = 2026-03-09T10:30:00+05:30
+message = '''
+Start the auth service
+
+The web shop and the staff tools each keep their own passwords. This
+service will log users in for both. It starts with the users table
+and Argon2id password hashing, at the lowest cost OWASP recommends,
+as the first server has only 1 GB of memory.
+'''
