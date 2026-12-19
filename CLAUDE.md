@@ -145,7 +145,7 @@ enterprisemind/
   data/
     seed/
       hierarchy.toml            demo organization for the seed script
-    demo_repos/                 demo repository stories for publish_demo_repos (D-47)
+    demo_repos/                 demo repository stories for publish_demo_repos (D-47); marked vendored, so the analysis skips them (D-48)
   model_service/                embeddings + reranker (FastAPI, PyTorch)
   frontend/                     Next.js App Router, TypeScript
     app/

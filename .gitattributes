@@ -1,4 +1,5 @@
 * text=auto eol=lf
-# The demo repository stories hold other repositories' code, so GitHub leaves them out of
-# this project's language statistics (SRS D-47).
+# The demo repository stories hold other repositories' code and data, so GitHub leaves them out
+# of this project's language statistics and EnterpriseMind's analysis leaves them out of this
+# project's facts (SRS D-47, D-48). Their README is included, as it describes what they use.
 data/demo_repos/** linguist-vendored

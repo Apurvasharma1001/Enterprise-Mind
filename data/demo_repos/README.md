@@ -10,6 +10,8 @@ uv run python -m scripts.publish_demo_repos ../data/demo_repos/payment-service
 
 It needs `DEMO_GITHUB_TOKEN` in `.env` (see the main README). It publishes a repository once and refuses one that already exists; to change a published story, delete its repository on GitHub and publish it again.
 
+`.gitattributes` marks this folder vendored, so GitHub's language statistics and EnterpriseMind's analysis of this repository both leave the stories out (SRS D-48).
+
 ## Format
 
 ```text
