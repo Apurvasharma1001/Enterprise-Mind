@@ -1,0 +1,18 @@
+author = "priya.nair@technova.test"
+date = 2026-10-20T12:15:00+05:30
+branch = "migrate-to-postgresql"
+message = '''
+Save a refund and its payment in one transaction
+
+Payments and refunds are read and written through SQLAlchemy now. A
+refund locks its payment's row, then saves the refund and the
+payment's new refunded_amount and status in one commit, so the two
+can no longer disagree. The retry from 2 October goes with it.
+
+The settlement report reads PostgreSQL as well. For now it adds up
+the day's payments in Python; one SQL query comes next.
+
+The tests run on SQLite in memory and no longer need mongomock.
+
+Fixes #2
+'''

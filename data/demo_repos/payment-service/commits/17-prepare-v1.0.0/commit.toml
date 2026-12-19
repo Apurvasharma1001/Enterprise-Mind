@@ -1,0 +1,8 @@
+author = "vikram.singh@technova.test"
+date = 2026-11-14T12:00:00+05:30
+tag = "v1.0.0"
+message = '''
+Prepare v1.0.0
+
+Payments and refunds live in PostgreSQL from this release on.
+'''

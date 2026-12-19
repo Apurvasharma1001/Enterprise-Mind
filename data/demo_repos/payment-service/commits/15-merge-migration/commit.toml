@@ -1,0 +1,8 @@
+author = "kavya.iyer@technova.test"
+date = 2026-10-30T17:30:00+05:30
+merge = "migrate-to-postgresql"
+message = '''
+Merge pull request #7 from technova-demo/migrate-to-postgresql
+
+Move payments and refunds to PostgreSQL
+'''

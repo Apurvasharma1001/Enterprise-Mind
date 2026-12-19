@@ -1,0 +1,8 @@
+author = "vikram.singh@technova.test"
+date = 2026-08-13T15:40:00+05:30
+message = '''
+Accept capture callbacks from CardPay
+
+CardPay captures a payment once the shop confirms the order, then calls
+POST /provider/callbacks. The callback marks the payment captured.
+'''

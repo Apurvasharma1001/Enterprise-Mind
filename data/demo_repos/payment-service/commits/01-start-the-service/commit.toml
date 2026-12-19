@@ -1,0 +1,9 @@
+author = "vikram.singh@technova.test"
+date = 2026-08-10T10:15:00+05:30
+message = '''
+Start the payment service
+
+The web shop needs one place that records its card payments. This
+first version stores payments in MongoDB and lets the shop create and
+read them.
+'''

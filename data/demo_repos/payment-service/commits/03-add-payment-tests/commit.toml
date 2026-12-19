@@ -1,0 +1,7 @@
+author = "priya.nair@technova.test"
+date = 2026-08-18T11:05:00+05:30
+message = '''
+Add tests for payments and capture callbacks
+
+The tests run against mongomock, so they need no MongoDB server.
+'''

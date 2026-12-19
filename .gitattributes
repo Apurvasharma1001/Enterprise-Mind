@@ -1,1 +1,4 @@
 * text=auto eol=lf
+# The demo repository stories hold other repositories' code, so GitHub leaves them out of
+# this project's language statistics (SRS D-47).
+data/demo_repos/** linguist-vendored

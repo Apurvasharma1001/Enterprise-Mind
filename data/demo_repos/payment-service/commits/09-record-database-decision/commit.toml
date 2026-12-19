@@ -1,0 +1,8 @@
+author = "vikram.singh@technova.test"
+date = 2026-10-14T10:30:00+05:30
+branch = "migrate-to-postgresql"
+message = '''
+Record the decision to move payments to PostgreSQL
+
+The options were discussed in #4.
+'''

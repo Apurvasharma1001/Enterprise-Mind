@@ -1,0 +1,14 @@
+author = "priya.nair@technova.test"
+date = 2026-10-22T16:40:00+05:30
+branch = "migrate-to-postgresql"
+message = '''
+Build the settlement report with one SQL query
+
+The database groups the day's payments by currency and sums them, in
+place of the five-stage pipeline and the stopgap sum in Python. Now
+that a refund is saved in the same transaction as its payment, each
+payment's refunded_amount can be trusted, so the report no longer
+needs the refunds at all.
+
+Fixes #3
+'''

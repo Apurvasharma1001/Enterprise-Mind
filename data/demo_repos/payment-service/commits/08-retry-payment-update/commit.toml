@@ -1,0 +1,13 @@
+author = "vikram.singh@technova.test"
+date = 2026-10-02T18:10:00+05:30
+message = '''
+Retry the payment update after a refund is saved
+
+A refund is saved in two writes: the refund document, then the
+payment's refunded_amount and status. When the second write fails,
+the refund exists and the payment still shows captured (#2).
+
+The second write is now tried three times on a lost connection. This
+makes the mismatch rarer but cannot rule it out, as the two writes
+are still not one transaction.
+'''

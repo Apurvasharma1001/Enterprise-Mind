@@ -1,0 +1,9 @@
+author = "rohan.das@technova.test"
+date = 2026-08-28T16:20:00+05:30
+message = '''
+Add a Dockerfile and a compose file for local runs
+
+The image installs the service with pip, so pyproject.toml now names
+hatchling as its build backend. The compose file starts MongoDB next
+to the service.
+'''

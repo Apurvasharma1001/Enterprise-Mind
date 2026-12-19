@@ -1,0 +1,9 @@
+author = "vikram.singh@technova.test"
+date = 2026-10-16T15:00:00+05:30
+branch = "migrate-to-postgresql"
+message = '''
+Add SQLAlchemy models and the first Alembic migration
+
+The tables follow the MongoDB documents field by field, so the copy
+can map each one across. Nothing reads or writes them yet.
+'''

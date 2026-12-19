@@ -1,0 +1,150 @@
+# The Payment Service story (D-47): a FastAPI service of the Payments team that starts on MongoDB,
+# runs into a refund that disagrees with its payment and a report that is hard to change, decides
+# in issue 4 and an ADR to move to PostgreSQL, migrates on a branch merged as pull request 7, and
+# has two v1.1 issues still open. The people are the made-up ones of data/seed/hierarchy.toml.
+name = "payment-service"
+description = "Records card payments for the TechNova web shop. EnterpriseMind demo data: TechNova and its people are fictional."
+topics = ["payments", "fastapi", "postgresql", "enterprisemind-demo"]
+
+[[milestones]]
+title = "v0.1"
+description = "Payments, capture callbacks and partial refunds"
+due_on = 2026-09-15
+state = "closed"
+
+[[milestones]]
+title = "v1.0"
+description = "Refunds that always agree with their payments, and a settlement report that is easy to change"
+due_on = 2026-11-15
+state = "closed"
+
+[[milestones]]
+title = "v1.1"
+description = "Safe retries from the web shop and from CardPay"
+due_on = 2027-01-15
+state = "open"
+
+[[issues]]
+number = 1
+title = "Support partial refunds"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+Support staff need to refund part of an order, such as one item of three. Today a payment can only be created and captured.
+
+- A captured payment can be refunded in parts, up to the captured amount.
+- A refund larger than what is left of the payment is refused.
+- The payment shows whether it is partly or fully refunded.
+'''
+
+[[issues]]
+number = 2
+title = "Refund saved while its payment still shows captured"
+labels = ["bug"]
+milestone = "v1.0"
+state = "closed"
+body = '''
+Support refunded part of an order on 15 September. The refund was saved, but the payment kept the status captured and a refunded_amount of 0, so the support page offered the full amount for refund again.
+
+A refund is saved in two writes: the refund document, then the payment's refunded_amount and status. The second write timed out after the first had succeeded, and nothing undoes the first.
+
+Any refund can end up like this when the connection to MongoDB drops between the two writes.
+'''
+
+[[issues]]
+number = 3
+title = "Settlement report is hard to change"
+labels = ["enhancement"]
+milestone = "v1.0"
+state = "closed"
+body = '''
+The daily settlement report is an aggregation pipeline of five stages that joins refunds to payments with $lookup and sums them twice. It was slow to get right, and finance expects to ask for more columns.
+
+The report should be one query that is easy to read and to change.
+'''
+
+[[issues]]
+number = 4
+title = "Decide where the payment ledger lives"
+labels = ["question"]
+milestone = "v1.0"
+state = "closed"
+body = '''
+Issues #2 and #3 both come from keeping payments and refunds in MongoDB. The options:
+
+1. Keep MongoDB and use multi-document transactions. This needs a replica set everywhere, including local runs, and the report stays a pipeline.
+2. Keep MongoDB and repair mismatched payments with a nightly job. A mismatch stays visible for up to a day.
+3. Move payments and refunds to PostgreSQL. A refund and its payment are saved in one transaction, and the report becomes plain SQL. The Platform team already runs PostgreSQL.
+
+The decision goes into an ADR in docs/adr.
+'''
+
+[[issues]]
+number = 5
+title = "Accept idempotency keys on POST /payments"
+labels = ["enhancement"]
+milestone = "v1.1"
+state = "open"
+body = '''
+When the web shop times out waiting for POST /payments, it sends the request again, and the customer can end up with two payments for one order. The shop will send an Idempotency-Key header with each checkout.
+
+- A repeated key returns the payment the first request created.
+- A repeated key with a different body is refused with 409.
+- Keys expire after 24 hours.
+'''
+
+[[issues]]
+number = 6
+title = "Retry provider callbacks that fail"
+labels = ["enhancement"]
+milestone = "v1.1"
+state = "open"
+body = '''
+CardPay calls POST /provider/callbacks when it captures a payment. When the service answers with an error, CardPay tries twice more within a minute and then gives up, and the payment stays authorized although the money was taken.
+
+- Retry a capture that fails on a database error.
+- Keep the callbacks that still fail, so they can be replayed.
+'''
+
+[[pull_requests]]
+number = 7
+title = "Move payments and refunds to PostgreSQL"
+head = "migrate-to-postgresql"
+milestone = "v1.0"
+body = '''
+Moves payments and refunds from MongoDB to PostgreSQL, as ADR 0001 decides.
+
+- SQLAlchemy models and Alembic migrations
+- A refund and its payment are saved in one transaction
+- The settlement report is one SQL query
+- A one-off script copies the existing data from MongoDB
+- PostgreSQL in the compose file
+
+MongoDB stays until the copy has run.
+
+Closes #2, closes #3, closes #4.
+'''
+
+[[releases]]
+tag = "v0.1.0"
+name = "v0.1.0"
+body = '''
+The first release.
+
+- Create and read payments
+- Capture payments from CardPay callbacks
+- Partial refunds (#1)
+- Dockerfile and compose file for local runs
+'''
+
+[[releases]]
+tag = "v1.0.0"
+name = "v1.0.0"
+body = '''
+Payments and refunds now live in PostgreSQL (#7).
+
+- A refund and its payment are saved in one transaction (#2)
+- The daily settlement report is one SQL query (#3)
+- MongoDB is no longer needed
+'''

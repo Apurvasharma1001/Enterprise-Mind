@@ -1,0 +1,10 @@
+author = "priya.nair@technova.test"
+date = 2026-11-10T10:50:00+05:30
+deleted = ["app/mongo.py", "scripts/copy_from_mongodb.py"]
+message = '''
+Remove MongoDB now that the copy is done
+
+The copy ran on 8 November, and the settlement reports for August to
+October came out the same from both databases. The copy script goes
+too; it stays in the history.
+'''

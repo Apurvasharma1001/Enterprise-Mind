@@ -1,0 +1,11 @@
+author = "priya.nair@technova.test"
+date = 2026-12-04T11:45:00+05:30
+message = '''
+Retry a capture when a provider callback hits a database error
+
+A callback whose capture fails on a database error is tried twice
+more before CardPay gets an error back. Callbacks that still fail are
+not kept yet, so they cannot be replayed.
+
+Part of #6
+'''

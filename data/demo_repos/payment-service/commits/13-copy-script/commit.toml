@@ -1,0 +1,12 @@
+author = "vikram.singh@technova.test"
+date = 2026-10-26T11:20:00+05:30
+branch = "migrate-to-postgresql"
+message = '''
+Add a one-off script that copies payments from MongoDB
+
+It copies every payment and refund, and sets each payment's
+refunded_amount and status from its refunds, which also repairs the
+payments that #2 left behind. Run it once, with refunds paused:
+
+    uv run python -m scripts.copy_from_mongodb
+'''

@@ -1,0 +1,12 @@
+author = "priya.nair@technova.test"
+date = 2026-09-24T14:45:00+05:30
+message = '''
+Add the daily settlement report
+
+Finance checks CardPay's daily settlement file against this report:
+for each currency, the payments captured on a day, how much they
+captured and how much of it has been refunded.
+
+The report sums the refund documents themselves rather than each
+payment's refunded_amount, which can miss a refund (#2).
+'''

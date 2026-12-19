@@ -1,0 +1,11 @@
+author = "priya.nair@technova.test"
+date = 2026-08-24T12:30:00+05:30
+message = '''
+Add partial refunds
+
+A captured payment can be refunded in parts until the captured amount
+is used up. Each refund is its own document, and the payment keeps the
+total refunded so far.
+
+Fixes #1
+'''

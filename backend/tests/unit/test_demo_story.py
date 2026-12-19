@@ -8,7 +8,8 @@ import pytest
 
 from scripts.demo_story import RepositoryStory, StoryInvalid, read_story
 from scripts.demo_story_rules import find_story_problems
-from tests.demo_stories import TINY_STORY, TINY_STORY_PEOPLE, read_tiny_story
+from scripts.publish_demo_repos import read_stories
+from tests.demo_stories import DEMO_STORIES, TINY_STORY, TINY_STORY_PEOPLE, read_tiny_story
 
 
 def problems_with(story: RepositoryStory, **repository_changes: object) -> list[str]:
@@ -34,6 +35,15 @@ def test_story_lists_commits_in_folder_order_with_their_authors_and_files() -> N
 
 def test_tiny_story_follows_every_rule() -> None:
     assert find_story_problems(read_tiny_story()) == []
+
+
+def test_demo_stories_follow_every_rule_with_the_seed_hierarchy() -> None:
+    story_folders = sorted(path for path in DEMO_STORIES.iterdir() if path.is_dir())
+
+    stories = read_stories(story_folders)
+
+    # The publish command is given story folders, so each folder is named after its repository.
+    assert [story.repository.name for story in stories] == [folder.name for folder in story_folders]
 
 
 def test_commit_by_someone_outside_the_hierarchy_is_refused() -> None:

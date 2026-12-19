@@ -1,0 +1,10 @@
+author = "rohan.das@technova.test"
+date = 2026-10-28T14:05:00+05:30
+branch = "migrate-to-postgresql"
+message = '''
+Run PostgreSQL in the compose file
+
+The service waits until PostgreSQL is ready and applies the
+migrations when it starts. MongoDB stays in the file until the copy
+has run.
+'''

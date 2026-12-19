@@ -1,0 +1,14 @@
+author = "vikram.singh@technova.test"
+date = 2026-12-02T15:25:00+05:30
+message = '''
+Accept an idempotency key when a payment is created
+
+The web shop sends an Idempotency-Key header with POST /payments. A
+second request with the same key gets the payment the first one
+created instead of a new one.
+
+Still to do: refuse a repeated key that comes with a different body,
+and let keys expire after a day.
+
+Part of #5
+'''
