@@ -1,4 +1,4 @@
-"""Build the git history of a demo repository story, and push it (D-40)."""
+"""Build the git history of a demo repository story, and push it (D-47)."""
 
 import shutil
 from dataclasses import dataclass

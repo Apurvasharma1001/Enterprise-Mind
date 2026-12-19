@@ -1,4 +1,4 @@
-"""Read a demo repository story: a repository's files and planned history (D-40).
+"""Read a demo repository story: a repository's files and planned history (D-47).
 
 A story folder holds repository.toml, with the repository's description, milestones, issues, pull
 requests and releases, and a commits folder with one folder per commit, in history order. Each

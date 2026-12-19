@@ -32,7 +32,8 @@ def answer_from(replies: Replies) -> Callable[[httpx.Request], httpx.Response]:
 
 async def check_with(replies: Replies) -> list[str]:
     transport = httpx.MockTransport(answer_from(replies))
-    async with DemoGitHub(TOKEN, transport=transport) as github:
+    # The fake has no rate limit, so writes need no pause.
+    async with DemoGitHub(TOKEN, transport=transport, write_pause=0) as github:
         return await check_demo_access(github)
 
 

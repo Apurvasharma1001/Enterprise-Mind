@@ -113,3 +113,15 @@ def test_python_file_that_does_not_compile_is_refused(tmp_path: Path) -> None:
 
     assert len(problems) == 1
     assert problems[0].startswith("01-start/greet.py: ")
+
+
+def test_workflow_file_is_refused(tmp_path: Path) -> None:
+    story_folder = tmp_path / "tiny-service"
+    shutil.copytree(TINY_STORY, story_folder)
+    workflows = story_folder / "commits" / "01-start" / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "tests.yml").write_text("on: push\n")
+
+    problems = find_story_problems(read_story(story_folder, TINY_STORY_PEOPLE))
+
+    assert problems == ["01-start/.github/workflows/tests.yml: workflow files cannot be published"]

@@ -1,4 +1,4 @@
-"""Rules a demo repository story must follow to be built and published as written (D-40)."""
+"""Rules a demo repository story must follow to be built and published as written (D-47)."""
 
 import itertools
 import re
@@ -20,6 +20,7 @@ REFERENCE = re.compile(r"#(\d+)\b")
 CLOSING_REFERENCE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b", re.IGNORECASE
 )
+WORKFLOWS_FOLDER = ".github/workflows/"
 
 
 def find_story_problems(story: RepositoryStory) -> list[str]:
@@ -33,6 +34,7 @@ def find_story_problems(story: RepositoryStory) -> list[str]:
         *report_release_problems(story),
         *report_reference_problems(story),
         *report_unreadable_files(story.commits),
+        *report_workflow_files(story.commits),
     ]
 
 
@@ -160,6 +162,17 @@ def report_unreadable_files(commits: list[StoryCommit]) -> list[str]:
             except (SyntaxError, tomllib.TOMLDecodeError) as error:
                 problems.append(f"{commit.folder.name}/{path}: {error}")
     return problems
+
+
+def report_workflow_files(commits: list[StoryCommit]) -> list[str]:
+    # GitHub refuses a push that adds a workflow file unless the token may change workflows,
+    # which the demo token may not; a workflow would also run the demo code on every push.
+    return [
+        f"{commit.folder.name}/{path}: workflow files cannot be published"
+        for commit in commits
+        for path in commit.changed
+        if path.startswith(WORKFLOWS_FOLDER)
+    ]
 
 
 def list_numbered(repository: RepositoryFile) -> list[NumberedEntry]:
