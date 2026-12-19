@@ -135,3 +135,30 @@ def test_workflow_file_is_refused(tmp_path: Path) -> None:
     problems = find_story_problems(read_story(story_folder, TINY_STORY_PEOPLE))
 
     assert problems == ["01-start/.github/workflows/tests.yml: workflow files cannot be published"]
+
+
+@pytest.mark.parametrize("file_name", ["package.json", "eda.ipynb"])
+def test_json_file_that_does_not_parse_is_refused(tmp_path: Path, file_name: str) -> None:
+    story_folder = tmp_path / "tiny-service"
+    shutil.copytree(TINY_STORY, story_folder)
+    # A trailing comma is a common slip in hand-written JSON.
+    (story_folder / "commits" / "01-start" / file_name).write_text('{"name": "tiny-service",}\n')
+
+    problems = find_story_problems(read_story(story_folder, TINY_STORY_PEOPLE))
+
+    assert len(problems) == 1
+    assert problems[0].startswith(f"01-start/{file_name}: ")
+
+
+def test_gitattributes_file_is_refused(tmp_path: Path) -> None:
+    story_folder = tmp_path / "tiny-service"
+    shutil.copytree(TINY_STORY, story_folder)
+    data_folder = story_folder / "commits" / "01-start" / "data"
+    data_folder.mkdir()
+    (data_folder / ".gitattributes").write_text("*.csv -linguist-vendored\n")
+
+    problems = find_story_problems(read_story(story_folder, TINY_STORY_PEOPLE))
+
+    assert problems == [
+        "01-start/data/.gitattributes: .gitattributes files cannot be part of a story"
+    ]

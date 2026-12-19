@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -6,7 +7,9 @@ import pytest
 
 from app.github.cloner import GitCommandFailed, build_git_environment, run_git
 from scripts.demo_history import TOKEN_CREDENTIAL_HELPER, BuiltHistory, build_history, push
-from tests.demo_stories import read_tiny_story
+from scripts.demo_story import read_story
+from scripts.publish_demo_repos import read_stories
+from tests.demo_stories import DEMO_STORIES, TINY_STORY, TINY_STORY_PEOPLE, read_tiny_story
 
 pytestmark = pytest.mark.anyio
 
@@ -73,6 +76,40 @@ async def test_failed_git_command_names_the_commit_folder(tmp_path: Path) -> Non
 
     with pytest.raises(GitCommandFailed, match=r"^02-add-greeting: git rm failed"):
         await build_history(story, tmp_path / "tiny-service")
+
+
+async def test_file_that_the_story_gitignore_matches_is_refused(tmp_path: Path) -> None:
+    story_folder = tmp_path / "story" / "tiny-service"
+    shutil.copytree(TINY_STORY, story_folder)
+    first_commit = story_folder / "commits" / "01-start"
+    (first_commit / ".gitignore").write_text("*.log\n")
+    (first_commit / "debug.log").write_text("started\n")
+    story = read_story(story_folder, TINY_STORY_PEOPLE)
+
+    with pytest.raises(GitCommandFailed, match=r"^01-start: git add failed") as failure:
+        await build_history(story, tmp_path / "tiny-service")
+
+    assert "debug.log" in str(failure.value)
+
+
+async def test_every_demo_story_builds_with_all_its_commits(tmp_path: Path) -> None:
+    story_folders = sorted(path for path in DEMO_STORIES.iterdir() if path.is_dir())
+
+    for story in read_stories(story_folders):
+        history = await build_history(story, tmp_path / story.repository.name)
+
+        commit_count = await run_git("rev-list", "--count", "main", cwd=history.path)
+        assert int(commit_count) == len(story.commits)
+
+
+async def test_this_repository_ignores_no_file_of_the_demo_stories() -> None:
+    # This repository's .gitignore, and any .gitignore inside a story, would keep a story file out
+    # of this repository's commits, so a clone of this repository would lack it.
+    ignored = await run_git(
+        "ls-files", "--others", "--ignored", "--exclude-standard", cwd=DEMO_STORIES
+    )
+
+    assert ignored == ""
 
 
 async def test_push_sends_only_the_given_refs(tmp_path: Path) -> None:

@@ -1,8 +1,10 @@
 """Rules a demo repository story must follow to be built and published as written (D-47)."""
 
 import itertools
+import json
 import re
 import tomllib
+from pathlib import PurePosixPath
 
 from scripts.demo_github import DEMO_ORGANIZATION
 from scripts.demo_story import (
@@ -21,6 +23,8 @@ CLOSING_REFERENCE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b", re.IGNORECASE
 )
 WORKFLOWS_FOLDER = ".github/workflows/"
+GITATTRIBUTES_FILE = ".gitattributes"
+SYNTAX_CHECKED_SUFFIXES = (".py", ".toml", ".json", ".ipynb")
 
 
 def find_story_problems(story: RepositoryStory) -> list[str]:
@@ -35,6 +39,7 @@ def find_story_problems(story: RepositoryStory) -> list[str]:
         *report_reference_problems(story),
         *report_unreadable_files(story.commits),
         *report_workflow_files(story.commits),
+        *report_gitattributes_files(story.commits),
     ]
 
 
@@ -146,20 +151,23 @@ def report_reference_problems(story: RepositoryStory) -> list[str]:
 
 
 def report_unreadable_files(commits: list[StoryCommit]) -> list[str]:
-    # The story's code is shown on GitHub and read by the analyzers, so a Python file that does
-    # not compile or a TOML file that does not parse is a mistake in the story.
+    # The story's code is shown on GitHub and read by the analyzers, which skip a manifest they
+    # cannot parse, so a file that does not compile or parse is a mistake in the story.
     problems = []
     for commit in commits:
         for path in commit.changed:
-            if not path.endswith((".py", ".toml")):
+            if not path.endswith(SYNTAX_CHECKED_SUFFIXES):
                 continue
             text = (commit.folder / path).read_text(encoding="utf-8")
             try:
                 if path.endswith(".py"):
                     compile(text, path, "exec")
-                else:
+                elif path.endswith(".toml"):
                     tomllib.loads(text)
-            except (SyntaxError, tomllib.TOMLDecodeError) as error:
+                else:
+                    # A notebook is a JSON file.
+                    json.loads(text)
+            except (SyntaxError, tomllib.TOMLDecodeError, json.JSONDecodeError) as error:
                 problems.append(f"{commit.folder.name}/{path}: {error}")
     return problems
 
@@ -172,6 +180,18 @@ def report_workflow_files(commits: list[StoryCommit]) -> list[str]:
         for commit in commits
         for path in commit.changed
         if path.startswith(WORKFLOWS_FOLDER)
+    ]
+
+
+def report_gitattributes_files(commits: list[StoryCommit]) -> list[str]:
+    # A story's .gitattributes would also apply to this repository's copy of the story, where it
+    # could take off the vendored mark that keeps the story out of this repository's analysis
+    # (D-48) or change how git stores the story's files.
+    return [
+        f"{commit.folder.name}/{path}: .gitattributes files cannot be part of a story"
+        for commit in commits
+        for path in commit.changed
+        if PurePosixPath(path).name == GITATTRIBUTES_FILE
     ]
 
 

@@ -73,7 +73,10 @@ async def make_commit(repository_path: Path, commit: StoryCommit) -> None:
         shutil.copyfile(commit.folder / path, target)
     if commit.deleted:
         await run_git("rm", "--quiet", "--", *commit.deleted, cwd=repository_path)
-    await run_git("add", "--all", cwd=repository_path)
+    if commit.changed:
+        # Paths by name, not --all: git add --all skips an ignored file without an error, while a
+        # named one makes git fail, so a story's own .gitignore cannot quietly drop its files.
+        await run_git("add", "--", *commit.changed, cwd=repository_path)
     await run_git(
         "commit", "--quiet", "--message", commit.message, cwd=repository_path, environment=identity
     )
