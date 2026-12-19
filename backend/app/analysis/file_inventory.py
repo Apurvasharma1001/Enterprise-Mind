@@ -26,6 +26,14 @@ BINARY_CHECK_BYTES = 8000
 # holds as a small file naming its target (D-34), and 160000 is a submodule, which points to a
 # commit in another repository.
 REGULAR_FILE_MODES = frozenset({"100644", "100755"})
+# The marks that GitHub's language statistics read from .gitattributes (FR-11, D-48). A file is
+# marked by the bare name or by "=true", and git's attribute pathspecs match each form on its own.
+MARKED_VENDORED_OR_GENERATED = (
+    ":(attr:linguist-vendored)",
+    ":(attr:linguist-vendored=true)",
+    ":(attr:linguist-generated)",
+    ":(attr:linguist-generated=true)",
+)
 
 
 @dataclass(frozen=True)
@@ -41,9 +49,20 @@ class InventoryFile:
 async def list_tracked_files(clone_path: Path) -> list[str]:
     """List the regular files that git tracks in the clone, outside vendored and built paths."""
     stage_listing = await run_git("ls-files", "--stage", "-z", cwd=clone_path)
+    marked_paths = await list_paths_marked_vendored_or_generated(clone_path)
     return [
-        path for path in list_regular_files(stage_listing) if not is_vendored_or_generated(path)
+        path
+        for path in list_regular_files(stage_listing)
+        if not is_vendored_or_generated(path) and path not in marked_paths
     ]
+
+
+async def list_paths_marked_vendored_or_generated(clone_path: Path) -> set[str]:
+    """Return the tracked paths that .gitattributes marks as vendored or generated."""
+    # git applies the patterns itself, by the rules of every attribute, so a later line such as
+    # "third_party/ours/** -linguist-vendored" can take a mark off again.
+    listing = await run_git("ls-files", "-z", "--", *MARKED_VENDORED_OR_GENERATED, cwd=clone_path)
+    return set(listing.split("\0")[:-1])
 
 
 async def build_file_inventory(

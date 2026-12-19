@@ -67,6 +67,37 @@ async def test_tracked_files_leave_out_links_submodules_and_vendored_paths(
     assert await list_tracked_files(clone_path) == ["README.md", "export.csv", "logo.png"]
 
 
+async def test_tracked_files_leave_out_files_that_gitattributes_marks_vendored_or_generated(
+    tmp_path: Path,
+) -> None:
+    source = await create_repository(tmp_path / "source")
+    marks = (
+        "third_party/** linguist-vendored\n"
+        "third_party/ours/** -linguist-vendored\n"
+        "docs/api.md linguist-generated=true\n"
+        "build.py linguist-generated=false\n"
+    )
+    write_file(source / ".gitattributes", marks)
+    for path in [
+        "build.py",
+        "docs/api.md",
+        "docs/guide.md",
+        "third_party/lib.py",
+        "third_party/ours/mine.py",
+    ]:
+        write_file(source / path, "x = 1\n")
+    await commit_all(source, "first commit")
+    clone_path = tmp_path / "clone"
+    await clone_repository(clone_url(source), clone_path)
+
+    assert await list_tracked_files(clone_path) == [
+        ".gitattributes",
+        "build.py",
+        "docs/guide.md",
+        "third_party/ours/mine.py",
+    ]
+
+
 async def test_inventory_leaves_out_binary_and_large_files(tmp_path: Path) -> None:
     source = await create_repository(tmp_path / "source")
     await commit_files_to_leave_out(source)

@@ -98,3 +98,22 @@ async def test_tests_and_fixtures_are_inventoried_but_name_no_technologies_or_da
     assert sorted(file.path for file in analysis.files) == sorted(fixture_of_path)
     assert {technology.evidence_path for technology in analysis.technologies} == {"Dockerfile"}
     assert {dataset.evidence_path for dataset in analysis.datasets} == {"README.md"}
+
+
+async def test_files_marked_vendored_are_left_out_of_files_technologies_and_datasets(
+    tmp_path: Path,
+) -> None:
+    repository_path = await create_repository(tmp_path / "clone")
+    # Another project's code and data kept in this repository, as EnterpriseMind keeps its demo
+    # repository stories (D-47).
+    write_file(repository_path / ".gitattributes", "stories/** linguist-vendored\n")
+    write_file(repository_path / "requirements.txt", "fastapi==0.115.0\n")
+    write_file(repository_path / "stories" / "shop" / "requirements.txt", "pymongo==4.10.1\n")
+    write_file(repository_path / "stories" / "shop" / "data" / "orders.csv", "id,total\n")
+    await commit_all(repository_path, "add the service and a story")
+
+    analysis = await analyze_clone(repository_path, [])
+
+    assert sorted(file.path for file in analysis.files) == [".gitattributes", "requirements.txt"]
+    assert [technology.name for technology in analysis.technologies] == ["FastAPI"]
+    assert analysis.datasets == []
