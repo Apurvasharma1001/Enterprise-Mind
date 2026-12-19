@@ -32,6 +32,7 @@ async def revoke_refresh_token(redis: Redis, refresh_token: str) -> None:
 
 
 def build_redis_key(refresh_token: str) -> str:
+    """Return the Redis key that stores a refresh token's user id."""
     # Redis keeps only a SHA-256 hash of each token, so a copy of the Redis data cannot be used to
     # sign in. The token is random, so a fast hash is enough; it needs no slow password hash.
     return REDIS_KEY_PREFIX + hashlib.sha256(refresh_token.encode()).hexdigest()

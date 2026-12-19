@@ -43,6 +43,7 @@ CurrentScope = Annotated[AccessScope, Depends(get_access_scope)]
 
 
 def not_authenticated() -> HTTPException:
+    """Build the 401 reply for a token that is invalid, expired or names no active user."""
     # The same reply HTTPBearer gives for a missing token, so a bad token reveals nothing more.
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
