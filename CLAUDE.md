@@ -140,10 +140,12 @@ enterprisemind/
       set_demo_passwords.py
       create_kafka_topics.py
       request_sync.py
-      seed_demo_repos.py
+      check_demo_token.py
+      publish_demo_repos.py
   data/
     seed/
       hierarchy.toml            demo organization for the seed script
+    demo_repos/                 demo repository stories for publish_demo_repos (D-47)
   model_service/                embeddings + reranker (FastAPI, PyTorch)
   frontend/                     Next.js App Router, TypeScript
     app/
@@ -197,6 +199,7 @@ cd frontend && npm run lint
 cd backend && uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
 cd backend && uv run python -m scripts.set_demo_passwords
 cd backend && uv run python -m scripts.check_demo_token     check the demo organization token
+cd backend && uv run python -m scripts.publish_demo_repos ../data/demo_repos/payment-service   publish a demo repository story
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```
