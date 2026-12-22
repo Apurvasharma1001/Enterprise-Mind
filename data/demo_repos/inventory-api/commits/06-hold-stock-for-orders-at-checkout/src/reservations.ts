@@ -1,0 +1,123 @@
+import { Router } from "express";
+import type { Pool, PoolClient } from "pg";
+
+import type { Dependencies } from "./app";
+import { forgetLevels } from "./cache";
+import { inTransaction } from "./database";
+import { isText, isWholeNumber } from "./validation";
+
+export interface ReservationItem {
+  sku: string;
+  quantity: number;
+}
+
+export interface ReservationRequest {
+  orderId: string;
+  warehouse: string;
+  items: ReservationItem[];
+}
+
+export class OrderAlreadyReserved extends Error {}
+
+export class StockTooLow extends Error {
+  constructor(readonly sku: string) {
+    super(`Not enough stock of ${sku}`);
+  }
+}
+
+const INVALID_RESERVATION =
+  "Send an orderId, a warehouse and items with distinct SKUs and quantities of 1 or more";
+
+export async function createReservation(pool: Pool, request: ReservationRequest): Promise<number> {
+  return inTransaction(pool, async (client) => {
+    const id = await insertReservation(client, request);
+    // Reservations lock their stock rows in SKU order, so two of them cannot deadlock.
+    for (const item of [...request.items].sort(bySku)) {
+      await holdUnits(client, request.warehouse, item);
+      await client.query(
+        "INSERT INTO reservation_items (reservation_id, sku, quantity) VALUES ($1, $2, $3)",
+        [id, item.sku, item.quantity],
+      );
+    }
+    return id;
+  });
+}
+
+async function insertReservation(client: PoolClient, request: ReservationRequest): Promise<number> {
+  const inserted = await client.query<{ id: number }>(
+    `INSERT INTO reservations (order_id, warehouse) VALUES ($1, $2)
+     ON CONFLICT (order_id) DO NOTHING RETURNING id`,
+    [request.orderId, request.warehouse],
+  );
+  if (inserted.rows.length === 0) {
+    throw new OrderAlreadyReserved(request.orderId);
+  }
+  return inserted.rows[0].id;
+}
+
+async function holdUnits(
+  client: PoolClient,
+  warehouse: string,
+  item: ReservationItem,
+): Promise<void> {
+  // The check and the change are one statement, so two checkouts cannot both take the last unit.
+  const held = await client.query(
+    `UPDATE stock SET reserved = reserved + $3
+     WHERE sku = $1 AND warehouse = $2 AND on_hand - reserved >= $3`,
+    [item.sku, warehouse, item.quantity],
+  );
+  if (held.rowCount === 0) {
+    throw new StockTooLow(item.sku);
+  }
+}
+
+function bySku(first: ReservationItem, second: ReservationItem): number {
+  return first.sku < second.sku ? -1 : 1;
+}
+
+function readReservationRequest(body: unknown): ReservationRequest | null {
+  const { orderId, warehouse, items } = (body ?? {}) as Record<string, unknown>;
+  if (!isText(orderId) || !isText(warehouse) || !Array.isArray(items) || items.length === 0) {
+    return null;
+  }
+  const reservationItems: ReservationItem[] = [];
+  for (const item of items) {
+    const { sku, quantity } = (item ?? {}) as Record<string, unknown>;
+    if (!isText(sku) || !isWholeNumber(quantity, 1)) {
+      return null;
+    }
+    reservationItems.push({ sku, quantity });
+  }
+  const skus = new Set(reservationItems.map((item) => item.sku));
+  return skus.size === reservationItems.length
+    ? { orderId, warehouse, items: reservationItems }
+    : null;
+}
+
+export function reservationRoutes({ pool, redis }: Dependencies): Router {
+  const router = Router();
+
+  router.post("/", async (request, response) => {
+    const reservation = readReservationRequest(request.body);
+    if (reservation === null) {
+      response.status(400).json({ error: INVALID_RESERVATION });
+      return;
+    }
+    try {
+      const id = await createReservation(pool, reservation);
+      const skus = reservation.items.map((item) => item.sku);
+      await forgetLevels(redis, skus);
+      response.status(201).json({ id, status: "pending", ...reservation });
+    } catch (error) {
+      if (error instanceof StockTooLow) {
+        response.status(409).json({ error: `Not enough ${error.sku} in ${reservation.warehouse}` });
+      } else if (error instanceof OrderAlreadyReserved) {
+        response.status(409).json({ error: "This order already has a reservation" });
+      } else {
+        throw error;
+      }
+    }
+  });
+
+  return router;
+}

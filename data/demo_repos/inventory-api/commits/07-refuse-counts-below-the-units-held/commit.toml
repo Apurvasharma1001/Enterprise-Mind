@@ -1,0 +1,10 @@
+author = "aditi.rao@technova.test"
+date = 2026-11-10T17:05:00+05:30
+branch = "reservations"
+message = '''
+Refuse stock counts below the units held
+
+A count below the units that reservations hold would leave orders
+that cannot be filled. The API now answers 409 and keeps the old
+count; the table constraint would only have raised an error.
+'''

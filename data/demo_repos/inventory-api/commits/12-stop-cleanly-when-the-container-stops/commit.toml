@@ -1,0 +1,9 @@
+author = "rohan.das@technova.test"
+date = 2026-12-09T12:35:00+05:30
+message = '''
+Stop cleanly when the container stops
+
+docker compose stop waited 10 seconds for the API and then killed it,
+cutting off any request in progress. The API now closes its server on
+SIGTERM, lets running requests finish, and closes its connections.
+'''

@@ -1,0 +1,10 @@
+author = "aditi.rao@technova.test"
+date = 2026-11-04T10:45:00+05:30
+branch = "reservations"
+message = '''
+Hold stock for orders at checkout
+
+POST /reservations holds the units of an order in one warehouse, all
+of them or none, so two customers cannot buy the last unit. Stock
+levels now show the units held and the units still available.
+'''

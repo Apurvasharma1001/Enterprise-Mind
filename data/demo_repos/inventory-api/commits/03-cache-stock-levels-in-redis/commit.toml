@@ -1,0 +1,12 @@
+author = "rohan.das@technova.test"
+date = 2026-09-29T11:10:00+05:30
+message = '''
+Cache stock levels in Redis
+
+Product pages read the levels of a SKU about 40 times a second at
+peak, while a level changes a few times a day. Reads now go through
+Redis, which keeps each SKU's levels for 30 seconds, and a stock
+count removes the cached copy of its SKU.
+
+Fixes #2
+'''

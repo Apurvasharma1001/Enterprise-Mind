@@ -1,0 +1,8 @@
+author = "rohan.das@technova.test"
+date = 2026-10-20T12:15:00+05:30
+tag = "v0.1.0"
+message = '''
+Prepare v0.1.0
+
+Adds the changelog, and the API and status sections of the README.
+'''

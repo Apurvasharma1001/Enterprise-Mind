@@ -1,0 +1,12 @@
+author = "vikram.singh@technova.test"
+date = 2026-11-24T14:40:00+05:30
+branch = "confirm-reservations"
+message = '''
+Confirm or release a reservation
+
+The payment service will call these when CardPay captures a payment
+or the payment fails. Confirming takes the held units off the units
+on hand; releasing puts them back on sale. Only a pending
+reservation can end, so a callback that comes twice changes the
+stock once.
+'''

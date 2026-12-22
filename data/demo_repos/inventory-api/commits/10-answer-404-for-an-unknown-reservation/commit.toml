@@ -1,0 +1,10 @@
+author = "vikram.singh@technova.test"
+date = 2026-11-26T11:25:00+05:30
+branch = "confirm-reservations"
+message = '''
+Answer 404 for an unknown reservation
+
+An id that names no reservation got 409, as if the reservation had
+ended, and an id that is not a number made PostgreSQL fail with 500.
+Both now get 404.
+'''

@@ -1,0 +1,141 @@
+# The Inventory API story (D-47): a TypeScript service of the Platform team that keeps stock
+# levels per warehouse in PostgreSQL, caches them in Redis for the web shop's product pages, and
+# is halfway through its reservations milestone, with one pull request from Vikram Singh of the
+# Payments team. The people are the made-up ones of data/seed/hierarchy.toml.
+name = "inventory-api"
+description = "Stock levels and reservations for the TechNova web shop. EnterpriseMind demo data: TechNova and its people are fictional."
+topics = ["inventory", "typescript", "express", "postgresql", "enterprisemind-demo"]
+
+[[milestones]]
+title = "v0.1"
+description = "Stock levels per warehouse, cached for product pages"
+due_on = 2026-10-31
+state = "closed"
+
+[[milestones]]
+title = "v0.2"
+description = "Reservations for checkout"
+due_on = 2027-01-31
+state = "open"
+
+[[issues]]
+number = 1
+title = "Track stock per product and warehouse"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+Stock levels live in a spreadsheet that each warehouse updates by hand, and the web shop cannot read it.
+
+- Keep the units on hand of each SKU in each warehouse.
+- Warehouse staff set a level after each stock count.
+- The web shop reads the levels of a SKU in every warehouse.
+'''
+
+[[issues]]
+number = 2
+title = "Cache stock reads for product pages"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+Every product page view asks for stock levels, about 40 times a second at peak, while a level changes a few times a day.
+
+- Cache the levels of a SKU in Redis for 30 seconds.
+- A new stock count removes the cached copy at once.
+'''
+
+[[issues]]
+number = 3
+title = "Reserve stock at checkout"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+Two customers can buy the last unit of a product, because nothing holds stock between checkout and payment.
+
+- POST /reservations holds the units of an order in one warehouse, all of them or none.
+- Held units no longer count as available.
+- A stock count cannot fall below the units held.
+'''
+
+[[issues]]
+number = 4
+title = "Confirm or release a reservation when the payment ends"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+The payment service knows when CardPay captures a payment or the payment fails. It should tell the inventory API, so that held units either leave the warehouse or go back on sale.
+
+- Confirming a reservation takes its units off the stock on hand.
+- Releasing a reservation makes its units available again.
+- A reservation ends once; a repeated callback changes nothing.
+'''
+
+[[issues]]
+number = 5
+title = "Release reservations that are never confirmed"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "open"
+body = '''
+When a customer leaves during payment, the payment service never calls back, and the reservation holds its units for good.
+
+- Release a reservation that is still pending 30 minutes after it was made.
+'''
+
+[[issues]]
+number = 6
+title = "Move stock between warehouses"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "open"
+body = '''
+The Delhi warehouse often runs out of items that Bengaluru has plenty of. Staff move stock by setting two counts by hand, and the levels are wrong in between.
+
+- POST /transfers moves units of a SKU from one warehouse to another in one step.
+'''
+
+[[pull_requests]]
+number = 7
+title = "Stock reservations"
+head = "reservations"
+milestone = "v0.2"
+body = '''
+Holds stock for an order between checkout and payment, as #3 asks.
+
+- A reservation holds every item in one transaction, or nothing when any item is short
+- Each hold is a conditional UPDATE, so two checkouts cannot both take the last unit
+- A stock count below the held units is refused
+- Reserving removes the cached levels of its SKUs
+
+Closes #3.
+'''
+
+[[pull_requests]]
+number = 8
+title = "Confirm or release reservations"
+head = "confirm-reservations"
+milestone = "v0.2"
+body = '''
+The payment service will call these when CardPay captures a payment or the payment fails, as #4 asks.
+
+- POST /reservations/:id/confirm takes the held units off the units on hand
+- POST /reservations/:id/release puts them back on sale
+- Only a pending reservation can end, so a repeated callback gets 409 and changes nothing
+- An unknown reservation gets 404
+
+Closes #4.
+'''
+
+[[releases]]
+tag = "v0.1.0"
+name = "v0.1.0"
+body = '''
+The first release.
+
+- Stock levels per SKU and warehouse (#1)
+- Levels cached in Redis for 30 seconds (#2)
+- Dockerfile and compose file with PostgreSQL 16 and Redis 7
+'''

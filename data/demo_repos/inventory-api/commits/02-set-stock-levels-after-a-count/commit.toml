@@ -1,0 +1,11 @@
+author = "rohan.das@technova.test"
+date = 2026-09-14T15:20:00+05:30
+message = '''
+Set stock levels after a stock count
+
+PUT /stock/:sku/:warehouse records the units counted in a warehouse,
+replacing the last count. The first tests run against a PostgreSQL
+database of their own, which they wipe.
+
+Fixes #1
+'''

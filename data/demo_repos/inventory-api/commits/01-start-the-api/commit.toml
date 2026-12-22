@@ -1,0 +1,10 @@
+author = "aditi.rao@technova.test"
+date = 2026-09-07T10:00:00+05:30
+message = '''
+Start the inventory API
+
+Stock levels live in a spreadsheet that each warehouse updates by
+hand, and the web shop cannot read it. This service keeps them in
+PostgreSQL: GET /stock/:sku returns the units on hand of a SKU in
+each warehouse.
+'''

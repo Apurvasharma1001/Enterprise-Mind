@@ -1,0 +1,8 @@
+author = "rohan.das@technova.test"
+date = 2026-11-13T18:20:00+05:30
+merge = "reservations"
+message = '''
+Merge pull request #7 from technova-demo/reservations
+
+Stock reservations
+'''

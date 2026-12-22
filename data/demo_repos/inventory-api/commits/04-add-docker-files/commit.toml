@@ -1,0 +1,9 @@
+author = "aditi.rao@technova.test"
+date = 2026-10-08T16:30:00+05:30
+message = '''
+Add Docker files
+
+docker compose up starts the API with PostgreSQL 16 and Redis 7.
+PostgreSQL runs the migrations when its volume is new, and the tests
+can use the same server.
+'''
