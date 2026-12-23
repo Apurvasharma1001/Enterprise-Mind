@@ -1,0 +1,11 @@
+author = "sneha.pillai@technova.test"
+date = 2026-08-20T17:40:00+05:30
+message = '''
+Mix the training fields
+
+Keras takes the last fifth of the rows as validation data. Kaggle's
+file is grouped by crop, so that fifth held every coffee, jute, cotton
+and coconut field, and the network never learned from one of them.
+
+Fixes #2
+'''

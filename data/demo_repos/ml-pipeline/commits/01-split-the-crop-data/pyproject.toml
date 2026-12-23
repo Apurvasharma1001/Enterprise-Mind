@@ -1,0 +1,15 @@
+[tool.poetry]
+# Poetry only installs the dependencies; the pipeline runs from its folder.
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "~3.12"
+kagglehub = "^1.0"
+pandas = "^3.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.0"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

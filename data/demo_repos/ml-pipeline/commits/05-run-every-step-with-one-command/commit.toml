@@ -1,0 +1,9 @@
+author = "sneha.pillai@technova.test"
+date = 2026-09-02T12:15:00+05:30
+message = '''
+Run every step with one command
+
+python -m ml_pipeline prepares the data, trains the network and
+measures it. Running the steps by hand made it easy to measure an old
+network on new test fields.
+'''

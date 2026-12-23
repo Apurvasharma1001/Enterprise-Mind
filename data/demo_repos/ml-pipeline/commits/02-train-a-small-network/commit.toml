@@ -1,0 +1,12 @@
+author = "ananya.gupta@technova.test"
+date = 2026-07-31T16:05:00+05:30
+message = '''
+Train a small network on the crop data
+
+Two layers of 32 units make a network of about 2,000 weights. The
+scaling of the measurements is a layer too, so the app can pass them
+on as they are.
+
+TensorFlow stays at 2.17, because the app's TensorFlow Lite library
+ends with that version.
+'''

@@ -1,0 +1,10 @@
+author = "ananya.gupta@technova.test"
+date = 2026-11-05T11:50:00+05:30
+branch = "soil-lab-results"
+message = '''
+Measure the network on the soil lab's fields
+
+The test fields come from the same file as the training fields, and
+that file was put together from regional figures. The lab measured its
+fields one by one, so they show better what a farmer would get.
+'''

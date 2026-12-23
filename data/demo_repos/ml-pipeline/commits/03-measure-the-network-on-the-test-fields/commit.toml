@@ -1,0 +1,11 @@
+author = "ananya.gupta@technova.test"
+date = 2026-08-12T11:20:00+05:30
+message = '''
+Measure the network on the test fields
+
+Prints the share of right answers for all test fields and for each
+crop, the worst crop first. A good total can hide a crop that the
+network never gets right.
+
+Fixes #1
+'''

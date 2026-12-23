@@ -1,0 +1,8 @@
+author = "sneha.pillai@technova.test"
+date = 2026-11-12T17:20:00+05:30
+merge = "soil-lab-results"
+message = '''
+Merge pull request #8 from technova-demo/soil-lab-results
+
+Measure the network on the soil lab's fields
+'''

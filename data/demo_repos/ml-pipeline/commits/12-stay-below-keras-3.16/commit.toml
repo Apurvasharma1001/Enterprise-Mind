@@ -1,0 +1,9 @@
+author = "sneha.pillai@technova.test"
+date = 2026-12-08T10:05:00+05:30
+message = '''
+Stay below Keras 3.16
+
+Keras 3.16 came out on 3 December and saves a network with a call that
+only NumPy 2 understands. TensorFlow 2.17 still needs NumPy 1, so the
+training failed at its very end, when it saved the network.
+'''

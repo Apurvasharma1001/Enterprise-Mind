@@ -1,0 +1,5 @@
+outs:
+- md5: 10b4dac5cb33cada6946c4365dd6285a
+  size: 7501
+  hash: md5
+  path: soil_lab_results.csv

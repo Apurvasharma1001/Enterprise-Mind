@@ -1,0 +1,9 @@
+author = "sneha.pillai@technova.test"
+date = 2026-09-25T16:45:00+05:30
+merge = "tflite-export"
+tag = "v0.1.0"
+message = '''
+Merge pull request #7 from technova-demo/tflite-export
+
+Export the network to TensorFlow Lite
+'''

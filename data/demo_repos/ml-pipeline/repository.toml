@@ -1,0 +1,139 @@
+# The ML Pipeline story (D-47): the Machine Learning team's pipeline, which trains a small network
+# that recommends crops in the farm app without a connection. Ananya Gupta writes most of it; Sneha
+# Pillai merges and fixes. It learns from the same Kaggle dataset as the Analytics team's
+# crop-prediction, which only their department head and the organization manager can see. The soil
+# lab's results are kept with DVC, TensorFlow stays at 2.17, and there is no README. The people are
+# the made-up ones of data/seed/hierarchy.toml.
+name = "ml-pipeline"
+description = "Trains the small network that recommends crops in the farm app without a connection. EnterpriseMind demo data: TechNova and its people are fictional."
+topics = ["agriculture", "machine-learning", "tensorflow", "tensorflow-lite", "enterprisemind-demo"]
+
+[[milestones]]
+title = "v0.1"
+description = "A network that the farm app can ship"
+due_on = 2026-09-30
+state = "closed"
+
+[[milestones]]
+title = "v0.2"
+description = "Scores and training on our own fields"
+due_on = 2027-01-29
+state = "open"
+
+[[issues]]
+number = 1
+title = "Recommend crops in the farm app without a connection"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+Many fields have no mobile coverage, so the farm app cannot ask a server which crop suits them.
+
+- Train a network that is small enough to ship with the app.
+- Measure it on fields it has not seen.
+'''
+
+[[issues]]
+number = 2
+title = "The network never recommends coffee"
+labels = ["bug"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+`python -m ml_pipeline.evaluate` shows no right answer for coffee, jute, cotton and coconut. They are the last four crops in the file.
+
+The training log looks wrong too: the validation accuracy stays close to 0 in every epoch.
+'''
+
+[[issues]]
+number = 3
+title = "Export the network for the farm app"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+The app runs TensorFlow Lite 2.17.0, the last version of the `tensorflow-lite` library for Android.
+
+- Export the network as a TensorFlow Lite file.
+- Give the app the crops in the order of the network's outputs.
+- Make sure that the exported file answers like the network.
+'''
+
+[[issues]]
+number = 4
+title = "Measure the network on fields of our soil lab"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+The Kaggle data was put together from regional figures, so a good score on it says little about a real field. Our soil lab has measured fields of the trial farms.
+
+- Measure the network on the lab's fields as well.
+- Keep the results out of git, because the farmers shared them with TechNova only.
+'''
+
+[[issues]]
+number = 5
+title = "Train on the lab's fields as well"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "open"
+body = '''
+The lab's results cover four crops so far. Once there are enough fields of the other crops, the network should learn from them too.
+
+- Set some of the lab's fields aside for testing.
+'''
+
+[[issues]]
+number = 6
+title = "Write a README"
+labels = ["documentation"]
+milestone = "v0.2"
+state = "open"
+body = '''
+A new colleague cannot find out how to set the pipeline up without asking one of us.
+
+- What the pipeline is for, and which steps it has.
+- How to install it, and how to get the lab's results with DVC.
+'''
+
+[[pull_requests]]
+number = 7
+title = "Export the network to TensorFlow Lite"
+head = "tflite-export"
+milestone = "v0.1"
+body = '''
+The farm app can now ship the network.
+
+- The last step of the pipeline writes the TensorFlow Lite file
+- The app gets the crops in the order of the network's outputs from `models/crops.txt`
+- The export runs the file on the test fields and is refused when it answers differently from the network
+
+Closes #3.
+'''
+
+[[pull_requests]]
+number = 8
+title = "Measure the network on the soil lab's fields"
+head = "soil-lab-results"
+milestone = "v0.2"
+body = '''
+A second score, on fields that somebody measured.
+
+- DVC keeps the lab's results on our own storage, and `dvc pull` fetches them
+- `python -m ml_pipeline.evaluate` prints the score for the lab's fields after the one for the test fields
+
+Closes #4.
+'''
+
+[[releases]]
+tag = "v0.1.0"
+name = "v0.1.0"
+body = '''
+The first network that the farm app can ship.
+
+- A small network that recommends crops, trained on the Kaggle crop recommendation data (#1)
+- Every crop is part of the training again (#2)
+- A TensorFlow Lite file, and the crops in the order of its outputs (#7)
+- One command that runs every step
+'''

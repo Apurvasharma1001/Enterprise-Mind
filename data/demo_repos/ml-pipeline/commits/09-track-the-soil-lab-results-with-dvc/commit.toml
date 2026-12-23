@@ -1,0 +1,10 @@
+author = "ananya.gupta@technova.test"
+date = 2026-10-19T14:10:00+05:30
+branch = "soil-lab-results"
+message = '''
+Track the soil lab results with DVC
+
+Our soil lab measured 180 fields of the trial farms. The farmers
+shared the results with TechNova only, so DVC keeps the file on our
+own storage, and git holds its checksum.
+'''

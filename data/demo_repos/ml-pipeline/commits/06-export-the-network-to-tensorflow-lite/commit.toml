@@ -1,0 +1,9 @@
+author = "ananya.gupta@technova.test"
+date = 2026-09-14T15:30:00+05:30
+branch = "tflite-export"
+message = '''
+Export the network to TensorFlow Lite
+
+The app cannot open a Keras file. It needs the exported network and
+the list of crops, which says what each output of the network means.
+'''

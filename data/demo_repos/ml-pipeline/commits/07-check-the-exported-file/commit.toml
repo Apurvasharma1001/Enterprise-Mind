@@ -1,0 +1,10 @@
+author = "ananya.gupta@technova.test"
+date = 2026-09-22T10:55:00+05:30
+branch = "tflite-export"
+message = '''
+Check the exported file against the network
+
+The conversion rewrites the network, and a mistake in it would only
+show in the app. The export now runs the file on the test fields and
+is refused when its probabilities differ from the network's.
+'''
