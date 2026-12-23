@@ -142,9 +142,11 @@ enterprisemind/
       request_sync.py
       check_demo_token.py
       publish_demo_repos.py
+      seed_demo_projects.py
   data/
     seed/
-      hierarchy.toml            demo organization for the seed script
+      hierarchy.toml            demo organization for seed_hierarchy
+      projects.toml             demo projects and the 30 repositories they link, for seed_demo_projects (D-51)
     demo_repos/                 demo repository stories for publish_demo_repos (D-47); marked vendored, so the analysis skips them (D-48)
   model_service/                embeddings + reranker (FastAPI, PyTorch)
   frontend/                     Next.js App Router, TypeScript
@@ -200,6 +202,7 @@ cd backend && uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.tom
 cd backend && uv run python -m scripts.set_demo_passwords
 cd backend && uv run python -m scripts.check_demo_token     check the demo organization token
 cd backend && uv run python -m scripts.publish_demo_repos ../data/demo_repos/payment-service   publish a demo repository story
+cd backend && uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml   add the demo projects and link their repositories
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```

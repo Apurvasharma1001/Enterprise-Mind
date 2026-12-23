@@ -127,4 +127,12 @@ The demo repositories live in the GitHub organization `technova-demo` (SRS D-39)
 
 The six demo repositories are written as stories in `data/demo_repos`, one folder each, and published once (SRS D-47, D-49). From the backend folder, `uv run python -m scripts.publish_demo_repos ../data/demo_repos/payment-service` checks the story against its rules and the seed hierarchy, builds its history with git and publishes it to `technova-demo` with its issues, milestones, pull request and releases; it lists every broken rule before it sends anything. It refuses a repository that already exists, so to publish a story again, delete its repository on GitHub first. Several story folders can be given at once. `data/demo_repos/README.md` describes the story format and what EnterpriseMind should answer about each story.
 
+`data/seed/projects.toml` lists the demo projects: 19 projects of the four teams with their members, declared status and repositories, which are the six demo repositories and 24 public ones (SRS D-51). With the hierarchy loaded, the Kafka topics created and `GITHUB_TOKEN` in `.env`, this command from the backend folder adds the projects, links the repositories and requests a sync of each:
+
+```bash
+uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml
+```
+
+The three workers then sync them one after another. On the development laptop, 31 repositories took just under five minutes. The script adds each project in the name of its first member, with the rights that person has in the API. It leaves projects that exist as they are and adds only the members and repositories they lack, so it can run again, for example after GitHub's rate limit stopped it.
+
 The integration tests need PostgreSQL, Redis and Kafka running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker and analysis-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

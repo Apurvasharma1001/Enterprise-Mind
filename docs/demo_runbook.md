@@ -17,7 +17,7 @@ Build steps 1 to 5 of SRS 10.3 are done. Retrieval, the agents, the Ask page and
 ## Before the day
 
 1. Rehearse once with this runbook on the dev database.
-2. Reset the dev database to the seeded state afterwards, so the ids in this runbook match on the day (the first project created gets id 1). Ids are never reused, so reset even without a rehearsal if projects or repositories were ever added to this database. This deletes everything in the `enterprisemind` database and loads the seed again. Stop the API and the workers first; the Kafka commands empty the pipeline's topics, so no event from the rehearsal reaches a worker later.
+2. Reset the dev database to the seeded state afterwards, so the ids in this runbook match on the day (the first project created gets id 1). Ids are never reused, so reset even without a rehearsal if projects or repositories were ever added to this database. This deletes everything in the `enterprisemind` database, the demo projects of `data/seed/projects.toml` included, and loads the hierarchy again. Add the demo projects only after the demo, with `scripts.seed_demo_projects` (see the README), because they would take the ids this runbook expects. Stop the API and the workers first; the Kafka commands empty the pipeline's topics, so no event from the rehearsal reaches a worker later.
 
    ```bash
    cd ~/enterprisemind/backend

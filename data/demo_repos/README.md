@@ -51,7 +51,7 @@ Only commits and tags carry the story's dates. GitHub dates issues, pull request
 | [ml-pipeline](#ml-pipeline) | Machine Learning | 12 commits, July to December 2026 | 5, 8, 9, 10 |
 | [smart-attendance](#smart-attendance) | Machine Learning | 10 commits, March to July 2026 | 1, 8, 11, 14 |
 
-The table of each story below lists what EnterpriseMind should find once the repository is published and synced. The data files in the stories are made up, and real datasets are only linked.
+Each story is linked to a project of its own in `data/seed/projects.toml`, with the project's members and what they declare about it (SRS D-51). The table of each story below lists what EnterpriseMind should find once the repository is published and synced. The data files in the stories are made up, and real datasets are only linked.
 
 ## Payment Service
 
@@ -125,7 +125,7 @@ A laptop at the door of TechNova's training courses that signs participants in w
 | Question | Answer in the story |
 | --- | --- |
 | Is it still active? When was it last updated? | The last commit is from 9 July 2026. Milestone v1.0 was due on 31 August and is still open, with 3 open issues. The repository is not archived. |
-| Which repositories depend on a single contributor? | This one: Ananya Gupta wrote all 10 commits. Every other story has at least two authors. |
+| Which repositories depend on a single contributor? | This one: Ananya Gupta wrote all 10 commits. Every other story has at least two authors. Among the 24 public repositories of SRS D-51, only `justmarkham/pandas-videos` has a single author too. |
 | What does it use? | From its requirements files: Flask, opencv-python-headless, TensorFlow and pytest |
 | Which projects depend on TensorFlow, and which versions? | This one (`==2.12.1` in `requirements.txt`) and ml-pipeline (`~2.17.1` in `pyproject.toml`) |
 | Is there already a project that does face recognition? | This one: the first sentence of its README says so |
