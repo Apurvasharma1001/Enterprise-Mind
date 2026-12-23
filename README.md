@@ -6,7 +6,7 @@ Requirements and design decisions are in [docs/SRS.md](docs/SRS.md).
 
 ## Setup on Windows
 
-The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. The data services run in Docker Desktop. Ollama runs as the Windows app and is needed from build step 7.
+The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. The data services and the model service run in Docker Desktop, and the model service uses the NVIDIA GPU. Ollama runs as the Windows app and is needed from build step 7.
 
 1. In PowerShell, install Ubuntu 24.04 and make it the default WSL distro:
 
@@ -26,7 +26,7 @@ The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. T
 
 All commands run in a WSL2 shell from `~/enterprisemind`.
 
-Start the data services after setting the passwords and `JWT_SECRET_KEY` in `.env` (the comment above `JWT_SECRET_KEY` shows how to generate one):
+Start the data services and the model service after setting the passwords and `JWT_SECRET_KEY` in `.env` (the comment above `JWT_SECRET_KEY` shows how to generate one):
 
 ```bash
 cp .env.example .env
@@ -34,7 +34,7 @@ docker compose up -d
 docker compose ps
 ```
 
-All five services should show `healthy`. Neo4j Browser is at http://localhost:7474 and the Qdrant dashboard at http://localhost:6333/dashboard.
+The first start builds the image of the model service and downloads about 5 GB for it: PyTorch with its CUDA libraries and the two bge models. The image takes 13 GB of disk space, and later starts need no internet (SRS D-53). All six services should show `healthy`. Neo4j Browser is at http://localhost:7474 and the Qdrant dashboard at http://localhost:6333/dashboard.
 
 PostgreSQL and Neo4j store their passwords when their volumes are first created. Changing `.env` later does not change them; either change the password inside the database or remove the volumes with `docker compose down -v`, which deletes all stored data.
 
@@ -135,4 +135,16 @@ uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml
 
 The three workers then sync them one after another. On the development laptop, 31 repositories took just under five minutes. The script adds each project in the name of its first member, with the rights that person has in the API. It leaves projects that exist as they are and adds only the members and repositories they lack, so it can run again, for example after GitHub's rate limit stopped it.
 
-The integration tests need PostgreSQL, Redis and Kafka running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker and analysis-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.
+The model service turns text into vectors and scores how well a passage answers a query (SRS D-53). To try it, open http://localhost:8001/docs and run `POST /rerank` with a `query` and a few `passages`: the reply has one score from 0 to 1 per passage, in the order of the passages. `POST /embed` takes up to 64 texts and their `kind`, `query` or `passage`, and returns 768 numbers for each. Both models run on the GPU. To move them to the processor, set `MODEL_DEVICE=cpu` in `.env` and run `docker compose up -d` again.
+
+Its tests run without PyTorch, with a stand-in for the models. The checks of the real models, marked `live`, ask the running container:
+
+```bash
+cd model_service
+uv run pytest
+uv run pytest -m live
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+```
+
+The backend's integration tests need PostgreSQL, Redis and Kafka running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker and analysis-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

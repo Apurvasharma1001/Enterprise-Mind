@@ -196,6 +196,8 @@ cd backend && uv run python -m scripts.request_sync --all     request a sync of 
 cd backend && uv run pytest
 cd backend && uv run ruff check . && uv run ruff format .
 cd backend && uv run mypy
+cd model_service && uv run pytest            test without the real models; lint and mypy as in backend/
+cd model_service && uv run pytest -m live    check the real models in the running container
 cd frontend && npm run dev
 cd frontend && npm run lint
 cd backend && uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
