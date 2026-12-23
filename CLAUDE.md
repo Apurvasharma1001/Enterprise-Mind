@@ -100,12 +100,12 @@ enterprisemind/
         postgres_writer.py
         contributor_links.py    contributors linked to users by commit email, then GitHub login
         graph_writer.py
-        vector_writer.py
+        vector_writer.py        chunks and their vectors in Qdrant; embeds only the new ones
       retrieval/
         vector_search.py        Qdrant hybrid query (dense + BM25, RRF)
         sql_templates.py
         cypher_templates.py
-        reranker_client.py
+        model_service_client.py  vectors for texts, and from step 6d the ranking
         evidence_pack.py
       agents/
         state.py                workflow state (TypedDict / dataclass)
@@ -192,7 +192,7 @@ cd backend && uv run alembic upgrade head
 cd backend && uv run python -m scripts.create_kafka_topics    create the missing Kafka topics
 cd backend && uv run python -m app.workers.sync_worker        run the sync-worker
 cd backend && uv run python -m app.workers.analysis_worker    run the analysis-worker
-cd backend && uv run python -m app.workers.index_worker       run the index-worker
+cd backend && uv run python -m app.workers.index_worker       run the index-worker; needs the model service
 cd backend && uv run python -m scripts.request_sync --all     request a sync of every linked repository
 cd backend && uv run pytest
 cd backend && uv run ruff check . && uv run ruff format .
