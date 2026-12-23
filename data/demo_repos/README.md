@@ -38,7 +38,7 @@ The script lists every broken rule before it sends anything, and `backend/tests/
 - A story has no `.gitattributes`, because the file would also apply to the copy of the story in this repository.
 - A story's `.gitignore` leaves the story's own files alone. This shows when the history is built, which `backend/tests/integration/test_demo_history.py` does for every story here: git refuses an ignored file, and the script stops before it sends anything about that story.
 
-Only commits and tags carry the story's dates. GitHub dates issues, pull requests, milestones and releases when the script creates them.
+Only commits and tags carry the story's dates. GitHub dates issues, pull requests, milestones and releases when the script creates them, and shows the day of publishing as the last push. An answer about activity therefore goes by the last commit (SRS D-50).
 
 ## The stories
 
