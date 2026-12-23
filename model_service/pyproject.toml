@@ -1,0 +1,47 @@
+[project]
+name = "enterprisemind-model-service"
+version = "0.1.0"
+description = "EnterpriseMind embeddings and reranking"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.2",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+# About 3 GB with the CUDA libraries, so only the Docker image installs this group.
+models = [
+    "sentence-transformers>=6.3.0",
+    "torch>=2.16.0",
+]
+
+[tool.uv]
+# The service runs only in its Linux container.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.ruff]
+extend = "../backend/pyproject.toml"
+
+[tool.mypy]
+files = ["app", "tests"]
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+explicit_package_bases = true
+
+# The "models" group is not installed where mypy runs.
+[[tool.mypy.overrides]]
+module = ["sentence_transformers", "torch"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["live: asks the running model service, so it needs the container"]
+addopts = "-m 'not live'"

@@ -104,6 +104,28 @@ services:
       timeout: 5s
       retries: 10
 
+  model-service:
+    build: model_service
+    environment:
+      MODEL_DEVICE: ${MODEL_DEVICE:-cuda}
+    ports:
+      - "127.0.0.1:8001:8001"
+    mem_limit: 2g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      # The service opens its port once both models are loaded.
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/8001"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
 volumes:
   postgres_data:
   neo4j_data:

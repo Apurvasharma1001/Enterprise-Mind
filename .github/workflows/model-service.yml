@@ -1,0 +1,27 @@
+name: model-service
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: model_service
+    steps:
+      - uses: actions/checkout@v7
+      # setup-uv has no major version tag after v7, so the step names a full release.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: model_service
+      # PyTorch and the models stay out: the tests of the real models need a GPU and are not run here.
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
