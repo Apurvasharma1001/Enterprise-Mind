@@ -1,0 +1,8 @@
+author = "ananya.gupta@technova.test"
+date = 2026-07-09T17:30:00+05:30
+message = '''
+Say in the README what v1.0 still needs
+
+The door program is not ready for every course yet. The README now
+explains how it decides, and lists what is still open.
+'''

@@ -1,0 +1,11 @@
+author = "ananya.gupta@technova.test"
+date = 2026-05-27T15:50:00+05:30
+message = '''
+Ignore answers that the network is unsure about
+
+The network has to choose a participant for every face, so it gives a
+visitor a name as well. Its probability is often low then, and such an
+answer no longer counts. Some visitors still get a high one.
+
+Part of #6
+'''

@@ -1,0 +1,5 @@
+flask>=3.1
+# OpenCV 4.12 and later need NumPy 2, and TensorFlow 2.12 needs NumPy 1.
+opencv-python-headless~=4.11.0
+# The version that our prototype of 2023 was built with.
+tensorflow==2.12.1

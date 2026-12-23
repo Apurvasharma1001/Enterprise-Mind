@@ -1,0 +1,12 @@
+author = "ananya.gupta@technova.test"
+date = 2026-04-30T16:20:00+05:30
+tag = "v0.1.0"
+message = '''
+Show who is here today on a page
+
+The trainer sees at a glance whether the course can start. The page
+loads itself again every ten seconds, so new arrivals show up on their
+own.
+
+Fixes #2
+'''

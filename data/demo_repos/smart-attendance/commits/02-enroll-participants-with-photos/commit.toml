@@ -1,0 +1,9 @@
+author = "ananya.gupta@technova.test"
+date = 2026-03-20T15:25:00+05:30
+message = '''
+Enroll participants with photos
+
+The command asks whether the participant agreed. Then it takes 40
+photos and saves the faces in them under the participant's name. The
+photos stay on the laptop at the door, and git ignores them.
+'''

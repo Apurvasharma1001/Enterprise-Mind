@@ -1,0 +1,9 @@
+author = "ananya.gupta@technova.test"
+date = 2026-04-02T17:10:00+05:30
+message = '''
+Train a small network on the photos
+
+The layers come from our prototype of 2023. It was built with
+TensorFlow 2.12, so that version stays for now. TensorFlow 2.12 needs
+NumPy 1, and OpenCV 4.11 is the last version that works with it.
+'''

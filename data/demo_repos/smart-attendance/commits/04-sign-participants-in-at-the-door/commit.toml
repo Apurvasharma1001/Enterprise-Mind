@@ -1,0 +1,10 @@
+author = "ananya.gupta@technova.test"
+date = 2026-04-17T11:35:00+05:30
+message = '''
+Sign participants in at the door
+
+The door program looks at the camera, asks the network whose faces it
+sees and notes when each participant first arrived that day.
+
+Fixes #1
+'''

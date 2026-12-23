@@ -1,0 +1,152 @@
+# The Smart Attendance story (D-47): a laptop at the door that uses face recognition to sign
+# participants in at training courses. Ananya Gupta of the Machine Learning team writes every
+# commit, straight to main, and nobody else works on it. The last commit is from 9 July 2026, just
+# before ml-pipeline starts, so v1.0 is overdue with three open issues. TensorFlow stays at
+# 2.12. The story holds no photos: its tests draw their faces. The people are the made-up ones of
+# data/seed/hierarchy.toml.
+name = "smart-attendance"
+description = "Uses face recognition to sign participants in at training courses. EnterpriseMind demo data: TechNova and its people are fictional."
+topics = ["computer-vision", "face-recognition", "opencv", "tensorflow", "enterprisemind-demo"]
+
+[[milestones]]
+title = "v0.1"
+description = "The laptop at the door signs participants in"
+due_on = 2026-04-30
+state = "closed"
+
+[[milestones]]
+title = "v0.2"
+description = "Fewer mistakes, and photos only from people who want them"
+due_on = 2026-06-30
+state = "closed"
+
+[[milestones]]
+title = "v1.0"
+description = "In use at every training course"
+due_on = 2026-08-31
+state = "open"
+
+[[issues]]
+number = 1
+title = "Sign participants in with a camera at the door"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+At our training courses a paper list goes around for half the morning, and some participants never see it.
+
+- Recognize the participants when they come through the door.
+- Note who attended on which day.
+'''
+
+[[issues]]
+number = 2
+title = "Show who is here today"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+The trainer wants to see at a glance whether the course can start.
+
+- A page with everyone who has signed in today, in the order of arrival.
+'''
+
+[[issues]]
+number = 3
+title = "A pattern on a shirt signs somebody in"
+labels = ["bug"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+One picture is enough to sign somebody in. When a patterned shirt passes the camera, the detector sometimes takes the pattern for a face, and the network has to name somebody for it. That participant is then on the list without being here.
+'''
+
+[[issues]]
+number = 4
+title = "Let people sign in without photos"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+Not everyone wants photos taken, and nobody should have to give a reason.
+
+- Let people type their name on the page instead.
+'''
+
+[[issues]]
+number = 5
+title = "Delete the photos of a participant who asks for it"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+A participant who agreed to the photos may change their mind.
+
+- Delete the photos with one command.
+- The network has learned from them, so it has to go as well.
+'''
+
+[[issues]]
+number = 6
+title = "Visitors are signed in as participants"
+labels = ["bug"]
+milestone = "v1.0"
+state = "open"
+body = '''
+The network knows only the participants and has to choose one of them for every face. Answers with a low probability no longer count, but some visitors still get a high one.
+
+- Try a network that measures how alike two faces are, so that a visitor is like nobody.
+'''
+
+[[issues]]
+number = 7
+title = "Move to a newer TensorFlow"
+labels = ["enhancement"]
+milestone = "v1.0"
+state = "open"
+body = '''
+TensorFlow 2.12.1 is from July 2023, and 2.12 has no version for Python 3.12 or later.
+
+TensorFlow comes with Keras 3 since 2.16, and Keras 3 cannot open our saved network:
+
+```text
+Unrecognized keyword arguments passed to DepthwiseConv2D: {'groups': 1}
+```
+
+- Train the network again with the new version. Only the laptop at the door has the photos for that.
+'''
+
+[[issues]]
+number = 8
+title = "Give the course office a list of the attendance"
+labels = ["enhancement"]
+milestone = "v1.0"
+state = "open"
+body = '''
+The office copies the names from the page into its own list by hand.
+
+- Export the attendance of a course to a file that a spreadsheet can open.
+'''
+
+[[releases]]
+tag = "v0.1.0"
+name = "v0.1.0"
+body = '''
+The laptop at the door signs participants in.
+
+- Enrolling participants with 40 photos each
+- A small network that recognizes them (#1)
+- A page that shows who is here today (#2)
+'''
+
+[[releases]]
+tag = "v0.2.0"
+name = "v0.2.0"
+body = '''
+Fewer mistakes at the door, and more say for the participants.
+
+- A single wrong picture no longer signs anybody in (#3)
+- Answers that the network is unsure about do not count
+- Signing in by hand, without photos (#4)
+- A command that deletes a participant's photos (#5)
+'''

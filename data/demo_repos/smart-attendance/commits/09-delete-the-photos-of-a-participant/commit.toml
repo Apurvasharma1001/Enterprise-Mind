@@ -1,0 +1,12 @@
+author = "ananya.gupta@technova.test"
+date = 2026-06-25T14:30:00+05:30
+tag = "v0.2.0"
+message = '''
+Delete the photos of a participant who asks for it
+
+The network has learned from these photos, so the command deletes it
+too. The door program then asks for a new one, which learns from the
+photos that are left.
+
+Fixes #5
+'''

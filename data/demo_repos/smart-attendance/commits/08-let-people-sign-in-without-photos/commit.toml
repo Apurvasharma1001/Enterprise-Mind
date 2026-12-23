@@ -1,0 +1,11 @@
+author = "ananya.gupta@technova.test"
+date = 2026-06-11T10:15:00+05:30
+message = '''
+Let people sign in without photos
+
+Nobody has to explain why they want no photos. The form has a page of
+its own, because the list loads itself again every ten seconds and
+would lose a half-typed name.
+
+Fixes #4
+'''

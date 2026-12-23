@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="refresh" content="10">
+    <title>Here today</title>
+    <style>
+      body { font-family: sans-serif; margin: 2rem auto; max-width: 40rem; }
+      th, td { padding: 0.3rem 2rem 0.3rem 0; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <h1>Here on {{ day.strftime("%d %B %Y") }}</h1>
+    {% if arrivals %}
+    <table>
+      <tr><th>Name</th><th>Arrived at</th></tr>
+      {% for name, arrived_at in arrivals %}
+      <tr><td>{{ name }}</td><td>{{ arrived_at }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p>Nobody has signed in yet.</p>
+    {% endif %}
+    <p><a href="{{ url_for('show_form') }}">Sign in without photos</a></p>
+  </body>
+</html>

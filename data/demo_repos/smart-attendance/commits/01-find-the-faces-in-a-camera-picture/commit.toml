@@ -1,0 +1,12 @@
+author = "ananya.gupta@technova.test"
+date = 2026-03-09T10:40:00+05:30
+message = '''
+Find the faces in a camera picture
+
+At our training courses a paper list goes around for half the morning.
+A laptop with a camera at the door should sign the participants in
+instead.
+
+This first step finds the faces in a picture and cuts them out. The
+tests draw their faces, so the repository holds no photo of anybody.
+'''

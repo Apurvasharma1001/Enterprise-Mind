@@ -1,0 +1,12 @@
+author = "ananya.gupta@technova.test"
+date = 2026-05-14T12:05:00+05:30
+message = '''
+Sign in only after five pictures in a row
+
+The detector can take the pattern of a passing shirt for a face, and
+the network then names a participant who is not there. Now it has to
+give the same name for five pictures in a row, which takes less than a
+second at the door.
+
+Fixes #3
+'''
