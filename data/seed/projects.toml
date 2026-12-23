@@ -1,0 +1,192 @@
+# Demo projects of the hierarchy in hierarchy.toml (SRS 6.4, D-51). They link 30 repositories: the
+# six demo stories in data/demo_repos and 24 public repositories.
+#
+# The script adds each project in the name of its first member. The declared status and progress are
+# what the made-up teams say about their projects (FR-09); nothing measures them.
+#
+# Load it from the backend folder, after the hierarchy:
+#     uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml
+
+[[projects]]
+team = "Platform"
+name = "Auth Service"
+description = "Login for TechNova's services"
+declared_status = "completed"
+declared_progress = 100
+members = ["rohan.das@technova.test", "aditi.rao@technova.test"]
+repositories = ["https://github.com/technova-demo/auth-service"]
+
+[[projects]]
+team = "Platform"
+name = "Inventory API"
+description = "Stock levels of the web shop"
+declared_status = "in_progress"
+members = ["rohan.das@technova.test", "aditi.rao@technova.test"]
+repositories = ["https://github.com/technova-demo/inventory-api"]
+
+[[projects]]
+team = "Platform"
+name = "Service Templates"
+description = "Example services in Java, Go and TypeScript to start new ones from"
+declared_status = "in_progress"
+members = ["aditi.rao@technova.test", "rohan.das@technova.test"]
+repositories = [
+    "https://github.com/spring-projects/spring-petclinic",
+    "https://github.com/realworld-apps/golang-gin-realworld-example-app",
+    "https://github.com/fastify/demo",
+]
+
+[[projects]]
+team = "Platform"
+name = "Hosted Sign-in"
+description = "Trial of Auth0 as the sign-in for Python and React pages"
+declared_status = "planned"
+members = ["aditi.rao@technova.test"]
+repositories = [
+    "https://github.com/auth0-samples/auth0-python-web-app",
+    "https://github.com/auth0-samples/auth0-react-samples",
+]
+
+[[projects]]
+team = "Platform"
+name = "Cache Study"
+description = "A small Redis server, read to learn how caches work inside"
+declared_status = "on_hold"
+members = ["rohan.das@technova.test"]
+repositories = ["https://github.com/tokio-rs/mini-redis"]
+
+[[projects]]
+team = "Payments"
+name = "Payment Service"
+description = "Card payments of the web shop"
+declared_status = "in_progress"
+declared_progress = 80
+members = ["vikram.singh@technova.test", "priya.nair@technova.test"]
+repositories = ["https://github.com/technova-demo/payment-service"]
+
+# docs/demo_runbook.md adds Online Checkout, Pandas Workshop and Vision Models live, each with one
+# repository, so their descriptions here are the ones it uses.
+[[projects]]
+team = "Payments"
+name = "Online Checkout"
+description = "Card payments for the web shop"
+declared_status = "in_progress"
+members = ["vikram.singh@technova.test"]
+repositories = [
+    "https://github.com/stripe-samples/accept-a-payment",
+    "https://github.com/square/web-payments-quickstart",
+]
+
+[[projects]]
+team = "Payments"
+name = "Payment Gateways"
+description = "Trials of Razorpay, Braintree and Adyen"
+declared_status = "in_progress"
+members = ["priya.nair@technova.test", "vikram.singh@technova.test"]
+repositories = [
+    "https://github.com/razorpay/razorpay-node",
+    "https://github.com/braintree/braintree_spring_example",
+    "https://github.com/adyen-examples/adyen-python-online-payments",
+]
+
+[[projects]]
+team = "Payments"
+name = "Card Messages"
+description = "ISO 8583 messages between card terminals and banks"
+declared_status = "planned"
+members = ["priya.nair@technova.test"]
+repositories = ["https://github.com/moov-io/iso8583"]
+
+[[projects]]
+team = "Analytics"
+name = "Crop Prediction"
+description = "Recommends crops for a field from its soil and weather"
+declared_status = "in_progress"
+members = ["karan.malhotra@technova.test"]
+repositories = ["https://github.com/technova-demo/crop-prediction"]
+
+[[projects]]
+team = "Analytics"
+name = "Pandas Workshop"
+description = "Data analysis training material"
+declared_status = "planned"
+members = ["karan.malhotra@technova.test"]
+repositories = [
+    "https://github.com/justmarkham/pandas-videos",
+    "https://github.com/swcarpentry/python-novice-gapminder",
+]
+
+[[projects]]
+team = "Analytics"
+name = "Sales Reports"
+description = "Sales tables built with dbt, and a tool that runs the report notebooks"
+declared_status = "in_progress"
+members = ["karan.malhotra@technova.test"]
+repositories = [
+    "https://github.com/dbt-labs/jaffle-shop-classic",
+    "https://github.com/nteract/papermill",
+]
+
+[[projects]]
+team = "Analytics"
+name = "Country Figures"
+description = "GDP by country for market reports"
+declared_status = "completed"
+members = ["karan.malhotra@technova.test"]
+repositories = ["https://github.com/datasets/gdp"]
+
+[[projects]]
+team = "Analytics"
+name = "City Dashboards"
+description = "Maps of pickups by place and hour"
+declared_status = "on_hold"
+members = ["karan.malhotra@technova.test"]
+repositories = ["https://github.com/streamlit/demo-uber-nyc-pickups"]
+
+[[projects]]
+team = "Machine Learning"
+name = "ML Pipeline"
+description = "Trains the network that recommends crops in the farm app"
+declared_status = "in_progress"
+members = ["ananya.gupta@technova.test"]
+repositories = ["https://github.com/technova-demo/ml-pipeline"]
+
+[[projects]]
+team = "Machine Learning"
+name = "Smart Attendance"
+description = "Signs training participants in with face recognition"
+# Out of date on purpose: the last commit is from July 2026, and a status answer goes by it (D-50).
+declared_status = "in_progress"
+members = ["ananya.gupta@technova.test"]
+repositories = ["https://github.com/technova-demo/smart-attendance"]
+
+[[projects]]
+team = "Machine Learning"
+name = "Vision Models"
+description = "Image classification experiments"
+declared_status = "planned"
+members = ["ananya.gupta@technova.test"]
+repositories = [
+    "https://github.com/pytorch/examples",
+    "https://github.com/facebookresearch/detr",
+    "https://github.com/facebookresearch/segment-anything",
+]
+
+[[projects]]
+team = "Machine Learning"
+name = "Text Generation"
+description = "Experiments with language models that run locally"
+declared_status = "planned"
+members = ["ananya.gupta@technova.test"]
+repositories = ["https://github.com/meta-pytorch/gpt-fast"]
+
+[[projects]]
+team = "Machine Learning"
+name = "Training Templates"
+description = "Starting points for new model training projects"
+declared_status = "in_progress"
+members = ["ananya.gupta@technova.test"]
+repositories = [
+    "https://github.com/mlflow/mlflow-example",
+    "https://github.com/kedro-org/kedro-starters",
+]
