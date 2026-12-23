@@ -94,7 +94,8 @@ enterprisemind/
         contributors.py         each author's commits and changed files, without bots
         repository_analysis.py  the analyzers in order over one checked-out commit
         completion_signals.py
-        chunker.py
+        outline.py              functions, classes, headings and notebook cells of a file
+        chunker.py              files cut into chunks for the search index
       knowledge/                Knowledge Maintenance Agent
         postgres_writer.py
         contributor_links.py    contributors linked to users by commit email, then GitHub login
@@ -170,7 +171,7 @@ Put new code where it belongs in this layout. Ask before adding a new top-level 
 
 ## Tech stack and versions
 
-- Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async, asyncpg driver), Alembic, LangGraph, aiokafka, neo4j driver, qdrant-client, redis-py, httpx, argon2-cffi (password hashing), PyJWT (access tokens).
+- Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async, asyncpg driver), Alembic, LangGraph, aiokafka, neo4j driver, qdrant-client, redis-py, httpx, argon2-cffi (password hashing), PyJWT (access tokens), tree-sitter with its Python, JavaScript, TypeScript and Java grammars (functions and classes in code).
 - PostgreSQL 16, Neo4j 5 Community, Qdrant, Redis 7, Apache Kafka in KRaft mode (single broker).
 - Ollama as the native Windows app, model `enterprisemind:4b` (base `qwen3:4b-instruct-2507-q4_K_M` until the fine-tune is ready).
 - Model service: sentence-transformers / FlagEmbedding with `BAAI/bge-base-en-v1.5` and `BAAI/bge-reranker-base`.
