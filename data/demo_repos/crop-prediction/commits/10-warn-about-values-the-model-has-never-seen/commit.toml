@@ -1,0 +1,12 @@
+author = "karan.malhotra@technova.test"
+date = 2026-09-24T11:40:00+05:30
+message = '''
+Warn about values the model has never seen
+
+A field officer typed a pH of 65 instead of 6.5 and still got a
+recommendation, because a forest answers for any numbers. The saved
+model now keeps the range of each measurement in the data it learned
+from, and the page and the command warn about a value outside it.
+
+Fixes #4
+'''

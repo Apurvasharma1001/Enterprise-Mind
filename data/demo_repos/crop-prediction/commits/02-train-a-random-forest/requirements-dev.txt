@@ -1,0 +1,5 @@
+-r requirements.txt
+jupyterlab>=4.4
+kaggle>=1.7
+matplotlib>=3.10
+pytest>=9.0

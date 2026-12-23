@@ -1,0 +1,11 @@
+author = "karan.malhotra@technova.test"
+date = 2026-08-27T17:15:00+05:30
+branch = "web-page"
+message = '''
+Fill in the rainfall of the trial farms
+
+Field officers have a soil test and know the weather, but not how
+much rain a field gets. The page now fills in the usual rainfall of a
+trial farm in the month of planting, and an officer can still type
+another value.
+'''

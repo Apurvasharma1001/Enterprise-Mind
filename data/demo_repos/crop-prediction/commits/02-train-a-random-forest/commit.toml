@@ -1,0 +1,9 @@
+author = "karan.malhotra@technova.test"
+date = 2026-05-21T15:45:00+05:30
+message = '''
+Train a random forest on the crop data
+
+python -m crop_prediction.train fits a forest to every row and saves
+it in models/, which stays out of git because the file can always be
+made again from the data.
+'''

@@ -1,0 +1,10 @@
+author = "karan.malhotra@technova.test"
+date = 2026-11-23T10:35:00+05:30
+branch = "paddy-yield"
+message = '''
+Explore the paddy data for a yield estimate
+
+Farmers ask how much rice to expect (#5). The notebook compares the
+yield per hectare in the Paddy Dataset of the UCI repository between
+varieties, soils and amounts of rain. No model uses the data yet.
+'''

@@ -1,0 +1,158 @@
+# The Crop Prediction story (D-47): the Analytics team's model and page that recommend crops for a
+# field. Karan Malhotra writes it; Rahul Verma merges and releases it. It is about its
+# datasets: one on Kaggle that the model learns from, a rainfall table kept in the repository, and
+# one at UCI that a notebook explores for a yield estimate which does not exist yet. The people
+# are the made-up ones of data/seed/hierarchy.toml.
+name = "crop-prediction"
+description = "Recommends crops for a field from its soil and weather. EnterpriseMind demo data: TechNova and its people are fictional."
+topics = ["agriculture", "machine-learning", "scikit-learn", "streamlit", "enterprisemind-demo"]
+
+[[milestones]]
+title = "v0.1"
+description = "A model that recommends crops"
+due_on = 2026-07-15
+state = "closed"
+
+[[milestones]]
+title = "v0.2"
+description = "A page for field officers"
+due_on = 2026-10-15
+state = "closed"
+
+[[milestones]]
+title = "v0.3"
+description = "Yield estimates, and reasons for a recommendation"
+due_on = 2027-02-28
+state = "open"
+
+[[issues]]
+number = 1
+title = "Recommend crops from the soil and weather of a field"
+labels = ["enhancement"]
+milestone = "v0.1"
+state = "closed"
+body = '''
+Farmers in the advice pilot ask what to plant next, and the answer depends on who picks up the phone.
+
+- Learn from the crop recommendation data on Kaggle which crops suit which soil and weather.
+- Give the best crops for a field, with how clear the choice is.
+- Measure the model on fields it has not seen.
+'''
+
+[[issues]]
+number = 2
+title = "A page that field officers can use"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+Only the Analytics team can ask the model, because it needs Python and a terminal. Field officers stand in a field with a phone and a soil test.
+
+- A page with one input for each measurement.
+- The recommended crops appear under the form.
+'''
+
+[[issues]]
+number = 3
+title = "Fill in the rainfall of the trial farms"
+labels = ["enhancement"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+Field officers have a soil test and know the weather, but not how much rain a field gets. Our five trial farms measure it.
+
+- Choosing a trial farm and the month of planting fills in the usual rainfall there.
+- An officer can still type another value.
+'''
+
+[[issues]]
+number = 4
+title = "The page recommends crops for impossible soil"
+labels = ["bug"]
+milestone = "v0.2"
+state = "closed"
+body = '''
+A field officer typed a pH of 65 instead of 6.5, and the page recommended crops as if nothing were wrong.
+
+- Warn about a value outside the data that the model learned from.
+- Show the range that the model knows.
+'''
+
+[[issues]]
+number = 5
+title = "Estimate the yield of a paddy field"
+labels = ["enhancement"]
+milestone = "v0.3"
+state = "open"
+body = '''
+When the page recommends rice, farmers ask how much they will harvest.
+
+- Find out which measurements explain the yield in the Paddy Dataset of the UCI repository.
+- Estimate the yield per hectare of a field, with the range to expect.
+'''
+
+[[issues]]
+number = 6
+title = "Say why a crop is recommended"
+labels = ["enhancement"]
+milestone = "v0.3"
+state = "open"
+body = '''
+Farmers do not follow a recommendation that comes without a reason.
+
+- Show which measurements of the field speak for a crop, such as heavy rain for rice.
+'''
+
+[[pull_requests]]
+number = 7
+title = "Page for field officers"
+head = "web-page"
+milestone = "v0.2"
+body = '''
+A Streamlit page, so that field officers no longer need a terminal.
+
+- One form, with the soil test on the left and the weather on the right
+- Choosing a trial farm and the month of planting fills in the usual rainfall
+- The page says so when no model has been trained yet
+
+The dataset does not say which period its rainfall covers. Its values have the size of one month's rain, so the page fills in the month of planting.
+
+Closes #2.
+Closes #3.
+'''
+
+[[pull_requests]]
+number = 8
+title = "Explore the paddy data"
+head = "paddy-yield"
+milestone = "v0.3"
+body = '''
+The first step towards the yield estimate of #5: a notebook that compares the yield per hectare in the Paddy Dataset of the UCI repository between varieties, soils and amounts of rain.
+
+- A larger field harvests more, so everything is compared per hectare
+- The file is downloaded by hand from its UCI page and stays out of git
+- No model uses the data yet
+'''
+
+[[releases]]
+tag = "v0.1.0"
+name = "v0.1.0"
+body = '''
+The first release: a model and its commands.
+
+- A random forest that recommends crops, trained on the Kaggle crop recommendation data (#1)
+- Commands to train it, measure it on fields it has not seen and ask it about one field
+'''
+
+[[releases]]
+tag = "v0.2.0"
+name = "v0.2.0"
+body = '''
+A page for field officers.
+
+- A Streamlit page that recommends crops (#7)
+- The usual rainfall of the five trial farms (#3)
+- Warnings about values that the model has never seen (#4)
+
+Train the model again after this update, because the saved file has changed.
+'''

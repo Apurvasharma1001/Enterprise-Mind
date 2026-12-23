@@ -1,0 +1,9 @@
+author = "rahul.verma@technova.test"
+date = 2026-10-09T15:00:00+05:30
+tag = "v0.2.0"
+message = '''
+Prepare v0.2.0
+
+The changelog tells users to train the model again, because a file
+saved by v0.1.0 has no ranges and cannot be used any more.
+'''

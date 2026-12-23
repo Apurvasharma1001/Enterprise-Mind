@@ -1,0 +1,11 @@
+author = "karan.malhotra@technova.test"
+date = 2026-06-18T16:10:00+05:30
+message = '''
+Recommend crops from the command line
+
+python -m crop_prediction.recommend takes the seven measurements of a
+field and prints up to three crops, each with the share of the
+forest's trees that chose it.
+
+Fixes #1
+'''

@@ -1,0 +1,8 @@
+author = "rahul.verma@technova.test"
+date = 2026-12-10T16:20:00+05:30
+merge = "paddy-yield"
+message = '''
+Merge pull request #8 from technova-demo/paddy-yield
+
+Explore the paddy data
+'''

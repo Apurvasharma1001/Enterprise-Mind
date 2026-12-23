@@ -1,0 +1,10 @@
+author = "karan.malhotra@technova.test"
+date = 2026-08-12T14:25:00+05:30
+branch = "web-page"
+message = '''
+Add a page for field officers
+
+Only people with Python and a terminal could ask the model. The
+Streamlit page has one input for each measurement and shows the
+recommended crops under the form.
+'''

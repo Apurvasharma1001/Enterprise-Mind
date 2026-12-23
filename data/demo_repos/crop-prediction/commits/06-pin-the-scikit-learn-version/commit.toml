@@ -1,0 +1,10 @@
+author = "rahul.verma@technova.test"
+date = 2026-07-21T10:50:00+05:30
+message = '''
+Pin the scikit-learn version
+
+A model saved with scikit-learn 1.8 gave a warning about invalid
+results when scikit-learn 1.9 loaded it. A saved model is only safe
+with the version that saved it, so everyone now installs the same
+one.
+'''

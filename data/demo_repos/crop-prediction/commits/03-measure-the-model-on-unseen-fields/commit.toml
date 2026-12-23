@@ -1,0 +1,10 @@
+author = "karan.malhotra@technova.test"
+date = 2026-06-02T11:30:00+05:30
+message = '''
+Measure the model on fields it has not seen
+
+A forest repeats the rows it learned from almost perfectly, so its
+score has to come from other rows. Five-fold cross-validation
+predicts each row with a forest trained on the other folds, and the
+command lists the crops that get mixed up.
+'''

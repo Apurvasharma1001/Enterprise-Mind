@@ -1,0 +1,9 @@
+author = "karan.malhotra@technova.test"
+date = 2026-05-05T10:20:00+05:30
+message = '''
+Explore the crop recommendation data
+
+A notebook looks at the Crop Recommendation Dataset from Kaggle: the
+rows per crop, what each crop needs and which measurements move
+together. A script downloads the data, which stays out of git.
+'''
