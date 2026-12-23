@@ -1,0 +1,15 @@
+import { Controller, Get, Param } from "@nestjs/common";
+
+@Controller("rooms")
+export class RoomController {
+  private readonly rooms = <RoomService>findService("rooms");
+
+  @Get(":id")
+  findOne(@Param("id") id: string) {
+    return this.rooms.findOne(id);
+  }
+
+  listFree = async () => {
+    return this.rooms.list({ free: true });
+  };
+}

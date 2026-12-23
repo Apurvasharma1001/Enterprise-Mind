@@ -1,0 +1,24 @@
+package com.technova.booking;
+
+import org.springframework.stereotype.Service;
+
+/** Books the rooms of one building. */
+@Service
+public class BookingService {
+
+    private final RoomRepository rooms;
+
+    public BookingService(RoomRepository rooms) {
+        this.rooms = rooms;
+    }
+
+    /**
+     * A room that is taken cannot be booked a second time.
+     */
+    @Transactional
+    public Booking book(long roomId) {
+        return rooms.book(roomId);
+    }
+
+    enum Status { FREE, TAKEN }
+}

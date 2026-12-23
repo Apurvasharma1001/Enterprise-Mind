@@ -1,0 +1,30 @@
+"""Take orders and work out what they cost."""
+
+from dataclasses import dataclass
+from functools import cache
+
+from shop.prices import PRICES
+
+
+# A price changes at most once a day, so it is read only once.
+@cache
+def read_price(sku: str) -> int:
+    return PRICES[sku]
+
+
+@dataclass
+class Order:
+    """The products of one order."""
+
+    skus: list[str]
+
+    def total(self) -> int:
+        return sum(read_price(sku) for sku in self.skus)
+
+    @property
+    def is_empty(self) -> bool:
+        return not self.skus
+
+
+if __name__ == "__main__":
+    print(Order(["SKU-1"]).total())

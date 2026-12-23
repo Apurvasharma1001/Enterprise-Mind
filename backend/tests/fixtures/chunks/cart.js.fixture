@@ -1,0 +1,34 @@
+const express = require("express");
+
+const router = express.Router();
+
+/**
+ * Adds one product to the cart of a customer.
+ */
+function addProduct(cart, product) {
+  cart.products.push(product);
+  return cart;
+}
+
+const countProducts = (cart) => {
+  return cart.products.length;
+};
+
+var clearCart = function (cart) {
+  cart.products = [];
+};
+
+router.post("/cart", (request, response) => {
+  response.json(addProduct(request.session.cart, request.body));
+});
+
+class Cart {
+  constructor() {
+    this.products = [];
+  }
+
+  // From this sum on the shop pays for the delivery.
+  isDeliveredFree() {
+    return this.total() >= 500;
+  }
+}

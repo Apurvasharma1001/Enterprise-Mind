@@ -1,0 +1,19 @@
+import { useState } from "react";
+
+interface ProductPageProps {
+  name: string;
+  price: number;
+}
+
+export const Price = ({ price }: { price: number }) => <b>{price}</b>;
+
+export default function ProductPage({ name, price }: ProductPageProps) {
+  const [amount, setAmount] = useState(1);
+  return (
+    <main>
+      <h1>{name}</h1>
+      <Price price={price * amount} />
+      <button onClick={() => setAmount(amount + 1)}>One more</button>
+    </main>
+  );
+}
