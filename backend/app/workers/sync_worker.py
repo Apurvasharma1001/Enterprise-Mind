@@ -31,13 +31,7 @@ from app.github.client import (
     RepositoryNotPublic,
     create_github_client,
 )
-from app.github.cloner import (
-    ChangedPaths,
-    clone_repository,
-    fetch_branch,
-    has_commit,
-    list_changed_paths,
-)
+from app.github.cloner import clone_repository, fetch_branch
 from app.github.repository_facts import (
     GitHubIssue,
     GitHubMilestone,
@@ -50,8 +44,6 @@ from app.workers.consumer import Worker, run_worker
 
 logger = logging.getLogger(__name__)
 
-# Kafka refuses a message over 1 MiB (1,048,576 bytes); this leaves room for the key and headers.
-MAX_SNAPSHOT_BYTES = 1_000_000
 PARTIAL_CLONE_SUFFIX = ".partial"
 
 
@@ -89,9 +81,8 @@ class SyncWorker:
             if job.status == SyncJobStatus.SYNCING:
                 snapshot = await self.run_sync(session, job)
             elif job.status == SyncJobStatus.ANALYZING and job.head_sha is not None:
-                # The sync was stored, but the worker may have stopped before sending the
-                # snapshot. Its lists of paths were not kept, so it asks for a full rebuild.
-                snapshot = build_snapshot(job, job.head_sha, None)
+                # The sync was stored, but the worker may have stopped before sending the event.
+                snapshot = build_snapshot(job, job.head_sha)
             else:
                 logger.info("sync job %s is past the sync stage; request skipped", job.id)
                 return
@@ -119,7 +110,7 @@ class SyncWorker:
             await session.commit()
             await self.status_channel.announce(repository.id)
             return None
-        head_sha, changes = await self.update_clone(repository)
+        head_sha = await self.update_clone(repository)
         lists = await self.read_github_lists(repository)
         # Nothing is written while git and GitHub work, so the transaction, and the lock it holds
         # on the repository's row, lasts only as long as these writes.
@@ -133,7 +124,7 @@ class SyncWorker:
         # GitHub's details, such as the stars or a new name, show on the repository at once.
         await self.status_channel.announce(repository.id)
         logger.info("synced repository %s at %s for sync job %s", repository.id, head_sha, job.id)
-        return build_snapshot(job, head_sha, changes)
+        return build_snapshot(job, head_sha)
 
     async def refresh_details(self, repository: Repository) -> None:
         """Take GitHub's details into the repository object if they changed since the last sync."""
@@ -164,19 +155,14 @@ class SyncWorker:
                 f"GitHub has no public repository at {reference.full_name}"
             ) from error
 
-    async def update_clone(self, repository: Repository) -> tuple[str, ChangedPaths | None]:
-        """Bring the clone up to date; list the paths changed since the last synced commit."""
+    async def update_clone(self, repository: Repository) -> str:
+        """Bring the clone up to date and return the newest commit of the default branch."""
         # GitHub's id stays with the repository when the database is rebuilt and its rows get new
         # ids, so a folder never holds the clone of another repository.
         clone_path = self.clones_path / str(repository.github_id)
         if clone_path.exists():
-            head_sha = await fetch_branch(clone_path, repository.default_branch)
-        else:
-            head_sha = await clone_into(clone_path, build_clone_url(reference_of(repository)))
-        last_synced_sha = repository.last_synced_sha
-        if last_synced_sha is None or not await has_commit(clone_path, last_synced_sha):
-            return head_sha, None
-        return head_sha, await list_changed_paths(clone_path, last_synced_sha, head_sha)
+            return await fetch_branch(clone_path, repository.default_branch)
+        return await clone_into(clone_path, build_clone_url(reference_of(repository)))
 
     async def read_github_lists(self, repository: Repository) -> GitHubLists:
         # The ETag covers the repository's details, not these lists: an edited issue or a new
@@ -208,27 +194,8 @@ def reference_of(repository: Repository) -> RepositoryReference:
     return RepositoryReference(owner=repository.owner, name=repository.name)
 
 
-def build_snapshot(job: SyncJob, head_sha: str, changes: ChangedPaths | None) -> SnapshotReady:
-    """The snapshot event, which asks for a full rebuild without the paths or with too many."""
-    if changes is not None:
-        snapshot = SnapshotReady(
-            repository_id=job.repository_id,
-            sync_job_id=job.id,
-            head_sha=head_sha,
-            full_rebuild=False,
-            changed_paths=changes.changed,
-            deleted_paths=changes.deleted,
-        )
-        if len(snapshot.model_dump_json().encode()) <= MAX_SNAPSHOT_BYTES:
-            return snapshot
-    return SnapshotReady(
-        repository_id=job.repository_id,
-        sync_job_id=job.id,
-        head_sha=head_sha,
-        full_rebuild=True,
-        changed_paths=[],
-        deleted_paths=[],
-    )
+def build_snapshot(job: SyncJob, head_sha: str) -> SnapshotReady:
+    return SnapshotReady(repository_id=job.repository_id, sync_job_id=job.id, head_sha=head_sha)
 
 
 async def run_sync_worker() -> None:

@@ -28,11 +28,6 @@ class SyncRequested(RepositoryEvent):
 
 class SnapshotReady(RepositoryEvent):
     head_sha: str
-    # True when no paths are listed and the whole clone is processed again: after a first sync,
-    # for instance, or when the lists would pass Kafka's 1 MB message limit (D-42).
-    full_rebuild: bool
-    changed_paths: list[str]
-    deleted_paths: list[str]
 
 
 class AnalysisReady(RepositoryEvent):

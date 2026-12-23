@@ -21,7 +21,7 @@ from app.db.repositories.repository_links import MAX_REPOSITORY_SIZE_KB
 from app.db.repositories.sync_jobs import create_sync_job, fail_sync_job
 from app.events.topics import SnapshotReady, SyncRequested, Topic
 from app.github.client import GitHubClient
-from app.github.cloner import read_head_sha
+from app.github.cloner import has_commit, read_head_sha
 from app.workers import sync_worker as sync_worker_module
 from app.workers.sync_worker import SyncWorker
 from tests.git_repositories import clone_url, commit_all, create_repository, write_file
@@ -129,19 +129,16 @@ async def read_job(session: AsyncSession, sync_job_id: int) -> SyncJob:
     return await session.get_one(SyncJob, sync_job_id, populate_existing=True)
 
 
-def full_rebuild(request: SyncRequested, head_sha: str) -> tuple[str, SnapshotReady]:
+def snapshot_ready(request: SyncRequested, head_sha: str) -> tuple[str, SnapshotReady]:
     snapshot = SnapshotReady(
         repository_id=request.repository_id,
         sync_job_id=request.sync_job_id,
         head_sha=head_sha,
-        full_rebuild=True,
-        changed_paths=[],
-        deleted_paths=[],
     )
     return Topic.SNAPSHOT_READY, snapshot
 
 
-async def test_first_sync_clones_stores_github_facts_and_asks_for_a_full_rebuild(
+async def test_first_sync_clones_the_repository_and_stores_github_facts(
     session: AsyncSession,
     sync_worker: SyncWorker,
     producer: RecordingProducer,
@@ -165,7 +162,7 @@ async def test_first_sync_clones_stores_github_facts_and_asks_for_a_full_rebuild
     assert sorted(issues) == [1, 2]
     assert list(await session.scalars(select(Release.tag))) == ["v1.0"]
     assert list(await session.scalars(select(Milestone.title))) == ["v1.1"]
-    assert producer.sent == [full_rebuild(request, head_sha)]
+    assert producer.sent == [snapshot_ready(request, head_sha)]
     # Once when the sync starts and once when GitHub's details are stored.
     assert status_channel.announced == [repository.id, repository.id]
 
@@ -185,49 +182,24 @@ async def test_sync_stores_the_details_github_changed_since_the_last_sync(
     assert (repository.stars, repository.etag) == (95, NEW_ETAG)
 
 
-async def test_later_sync_lists_the_paths_changed_since_the_last_synced_commit(
+async def test_later_sync_fetches_the_new_commit_into_the_clone(
     session: AsyncSession,
     sync_worker: SyncWorker,
     producer: RecordingProducer,
     repository: Repository,
     source: Path,
+    tmp_path: Path,
 ) -> None:
     await sync_worker.handle(await request_sync_of(session, repository))
-    # Recording the synced commit is the index-worker's last step (step 5e).
-    repository.last_synced_sha = await read_head_sha(source)
-    await session.commit()
     (source / "README.md").write_text("# Demo, second version\n")
-    (source / "data" / "sales.csv").unlink()
     await commit_all(source, "second commit")
     request = await request_sync_of(session, repository)
 
     await sync_worker.handle(request)
 
-    snapshot = SnapshotReady(
-        repository_id=repository.id,
-        sync_job_id=request.sync_job_id,
-        head_sha=await read_head_sha(source),
-        full_rebuild=False,
-        changed_paths=["README.md"],
-        deleted_paths=["data/sales.csv"],
-    )
-    assert producer.sent[-1] == (Topic.SNAPSHOT_READY, snapshot)
-
-
-async def test_sync_asks_for_a_full_rebuild_when_the_last_synced_commit_is_gone(
-    session: AsyncSession,
-    sync_worker: SyncWorker,
-    producer: RecordingProducer,
-    repository: Repository,
-    source: Path,
-) -> None:
-    # A force push followed by git's clean-up removes a commit.
-    repository.last_synced_sha = UNKNOWN_SHA
-    request = await request_sync_of(session, repository)
-
-    await sync_worker.handle(request)
-
-    assert producer.sent == [full_rebuild(request, await read_head_sha(source))]
+    head_sha = await read_head_sha(source)
+    assert await has_commit(tmp_path / "clones" / str(HELLO_WORLD_ID), head_sha)
+    assert producer.sent[-1] == snapshot_ready(request, head_sha)
 
 
 async def test_request_delivered_again_sends_the_snapshot_again_without_syncing_again(
@@ -245,7 +217,7 @@ async def test_request_delivered_again_sends_the_snapshot_again_without_syncing_
     await sync_worker.handle(request)
 
     assert len(github_api.requests) == requests_to_github
-    assert producer.sent[-1] == full_rebuild(request, await read_head_sha(source))
+    assert producer.sent[-1] == snapshot_ready(request, await read_head_sha(source))
     assert len(producer.sent) == 2
 
 

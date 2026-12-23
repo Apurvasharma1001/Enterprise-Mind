@@ -8,7 +8,6 @@ from app.github.cloner import (
     clone_repository,
     fetch_branch,
     has_commit,
-    list_changed_paths,
     read_files,
     read_head_sha,
     run_git,
@@ -76,31 +75,15 @@ async def test_fetch_returns_the_new_head_and_leaves_the_checked_out_files_alone
     assert (clone_path / "README.md").read_text() == "# Demo\n"
 
 
-async def test_changed_paths_list_changed_and_deleted_files(source: Path, tmp_path: Path) -> None:
-    clone_path = tmp_path / "clone"
-    first_sha = await clone_repository(clone_url(source), clone_path)
-    (source / "README.md").write_text("# Demo, second version\n")
-    (source / "monthly report.md").write_text("Sales went up.\n")
-    (source / "data" / "sales.csv").unlink()
-    await commit_all(source, "second commit")
-    head_sha = await fetch_branch(clone_path, "main")
-
-    changes = await list_changed_paths(clone_path, first_sha, head_sha)
-
-    assert sorted(changes.changed) == ["README.md", "monthly report.md"]
-    assert changes.deleted == ["data/sales.csv"]
-
-
 async def test_fetch_follows_a_rewritten_branch(source: Path, tmp_path: Path) -> None:
     clone_path = tmp_path / "clone"
-    first_sha = await clone_repository(clone_url(source), clone_path)
+    await clone_repository(clone_url(source), clone_path)
     (source / "README.md").write_text("# Demo, rewritten\n")
     await run_git("commit", "--all", "--amend", "--message", "rewritten", cwd=source)
 
     head_sha = await fetch_branch(clone_path, "main")
 
     assert head_sha == await read_head_sha(source)
-    assert (await list_changed_paths(clone_path, first_sha, head_sha)).changed == ["README.md"]
 
 
 async def test_fetch_follows_a_renamed_default_branch(source: Path, tmp_path: Path) -> None:

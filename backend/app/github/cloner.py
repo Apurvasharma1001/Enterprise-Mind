@@ -2,7 +2,6 @@
 
 import asyncio
 import os
-from dataclasses import dataclass
 from pathlib import Path
 
 # Long enough for a repository at the 300 MB size cap (FR-11) on a slow connection.
@@ -11,12 +10,6 @@ GIT_TIMEOUT_SECONDS = 600
 
 class GitCommandFailed(Exception):
     """A git command exited with an error, found no such file or ran past GIT_TIMEOUT_SECONDS."""
-
-
-@dataclass(frozen=True)
-class ChangedPaths:
-    changed: list[str]
-    deleted: list[str]
 
 
 async def clone_repository(clone_url: str, destination: Path) -> str:
@@ -65,30 +58,6 @@ async def has_commit(clone_path: Path, sha: str) -> bool:
     except GitCommandFailed:
         return False
     return True
-
-
-async def list_changed_paths(clone_path: Path, old_sha: str, new_sha: str) -> ChangedPaths:
-    """List the paths that changed and the paths that were deleted between two commits."""
-    # Finding renames would compare file contents, which a blobless clone first has to download.
-    # Without it, a rename is listed as a deleted path and a changed one.
-    diff_output = await run_git(
-        "diff", "--name-status", "--no-renames", "-z", old_sha, new_sha, cwd=clone_path
-    )
-    return split_name_status(diff_output)
-
-
-def split_name_status(diff_output: str) -> ChangedPaths:
-    # With -z, git ends each status letter and each path with a NUL character and does not quote
-    # paths, so names with spaces or quotes come through unchanged.
-    fields = diff_output.split("\0")[:-1]
-    changed: list[str] = []
-    deleted: list[str] = []
-    for status, path in zip(fields[::2], fields[1::2], strict=True):
-        if status == "D":
-            deleted.append(path)
-        else:
-            changed.append(path)
-    return ChangedPaths(changed, deleted)
 
 
 async def read_files(clone_path: Path, sha: str, paths: list[str]) -> dict[str, bytes]:

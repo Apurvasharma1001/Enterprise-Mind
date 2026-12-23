@@ -103,14 +103,7 @@ async def save_synced_job(
 ) -> SnapshotReady:
     """Save a job that the sync-worker synced, at the given stage, and return its snapshot."""
     job = await save_job(session, repository, status, head_sha)
-    return SnapshotReady(
-        repository_id=repository.id,
-        sync_job_id=job.id,
-        head_sha=head_sha,
-        full_rebuild=True,
-        changed_paths=[],
-        deleted_paths=[],
-    )
+    return SnapshotReady(repository_id=repository.id, sync_job_id=job.id, head_sha=head_sha)
 
 
 async def read_job(session: AsyncSession, sync_job_id: int) -> SyncJob:
