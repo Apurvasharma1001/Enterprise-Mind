@@ -12,6 +12,7 @@ dependencies = [
     "httpx>=0.29.0",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
+    "qdrant-client>=1.21.0",
     "redis>=8.2.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "tree-sitter>=0.27.0",

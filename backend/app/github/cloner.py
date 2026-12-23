@@ -1,4 +1,4 @@
-"""Clone, fetch and check out repositories with git, and list the paths that changed (FR-10)."""
+"""Clone, fetch and check out repositories with git, and read the files of a commit (FR-10)."""
 
 import asyncio
 import os
@@ -10,7 +10,7 @@ GIT_TIMEOUT_SECONDS = 600
 
 
 class GitCommandFailed(Exception):
-    """A git command exited with an error or ran longer than GIT_TIMEOUT_SECONDS."""
+    """A git command exited with an error, found no such file or ran past GIT_TIMEOUT_SECONDS."""
 
 
 @dataclass(frozen=True)
@@ -91,6 +91,29 @@ def split_name_status(diff_output: str) -> ChangedPaths:
     return ChangedPaths(changed, deleted)
 
 
+async def read_files(clone_path: Path, sha: str, paths: list[str]) -> dict[str, bytes]:
+    """Read files as they are in a commit, whichever commit is checked out."""
+    # One git process answers for all files. With -Z it ends every name and every part of its
+    # answer with a NUL character, so a path can hold any other character.
+    names = "".join(f"{sha}:{path}\0" for path in paths)
+    output = await run_git_with_input(
+        os.fsencode(names), "cat-file", "--batch", "-Z", cwd=clone_path
+    )
+    content_of_path = {}
+    start = 0
+    for path in paths:
+        header_end = output.index(b"\0", start)
+        # "<object id> blob <size>", which the content follows, or "<name> missing".
+        header = output[start:header_end]
+        if header.endswith(b" missing"):
+            raise GitCommandFailed(f"git cat-file found no {path} in commit {sha}")
+        content_start = header_end + 1
+        content_end = content_start + int(header.split(b" ")[2])
+        content_of_path[path] = output[content_start:content_end]
+        start = content_end + 1
+    return content_of_path
+
+
 async def read_head_sha(clone_path: Path, ref: str = "HEAD") -> str:
     """Return the commit a ref points to; HEAD is the checked-out commit."""
     return (await run_git("rev-parse", ref, cwd=clone_path)).strip()
@@ -103,18 +126,30 @@ async def run_git(
 
     environment adds variables to git's environment, such as the author of a new commit.
     """
+    output = await run_git_with_input(b"", *arguments, cwd=cwd, environment=environment)
+    # Paths are bytes to git. fsdecode keeps bytes that are not UTF-8, so a path still opens.
+    return os.fsdecode(output)
+
+
+async def run_git_with_input(
+    standard_input: bytes,
+    *arguments: str,
+    cwd: Path | None = None,
+    environment: dict[str, str] | None = None,
+) -> bytes:
+    """Run git like run_git with something to read, and return the bytes it printed."""
     process = await asyncio.create_subprocess_exec(
         "git",
         *arguments,
         cwd=cwd,
         env=build_git_environment() | (environment or {}),
-        stdin=asyncio.subprocess.DEVNULL,
+        stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
     try:
         async with asyncio.timeout(GIT_TIMEOUT_SECONDS):
-            stdout, stderr = await process.communicate()
+            stdout, stderr = await process.communicate(standard_input)
     except TimeoutError:
         process.kill()
         await process.wait()
@@ -124,8 +159,7 @@ async def run_git(
     if process.returncode != 0:
         message = stderr.decode(errors="replace").strip()
         raise GitCommandFailed(f"git {arguments[0]} failed: {message}")
-    # Paths are bytes to git. fsdecode keeps bytes that are not UTF-8, so a path still opens.
-    return os.fsdecode(stdout)
+    return stdout
 
 
 def build_git_environment() -> dict[str, str]:

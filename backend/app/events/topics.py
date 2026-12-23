@@ -41,6 +41,8 @@ class AnalysisReady(RepositoryEvent):
 
 class KnowledgeUpdated(RepositoryEvent):
     head_sha: str
+    # How many chunks the search index holds for the repository (D-55).
+    chunk_count: int
 
 
 class DeadLetter(BaseModel):

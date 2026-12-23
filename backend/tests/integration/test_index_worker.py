@@ -1,14 +1,24 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.analysis.chunker import chunk_files
+from app.analysis.file_inventory import InventoryFile
 from app.db.models import Project, Repository, SyncJob, SyncJobStatus, SyncReason, SyncStatus, User
 from app.events.topics import AnalysisReady, KnowledgeUpdated, Topic
+from app.github.cloner import read_head_sha
+from app.knowledge.postgres_writer import replace_files
+from app.knowledge.vector_writer import ChunkIndex
+from app.retrieval.model_service_client import ModelServiceFailed
 from app.workers.index_worker import IndexWorker
+from tests.fake_model_service import FakeModelService
+from tests.git_repositories import commit_all, create_repository, write_file
 from tests.github_replies import HELLO_WORLD_ID, FakeGitHub
+from tests.index_reads import read_payloads, read_texts
 from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
 
@@ -16,9 +26,19 @@ pytestmark = pytest.mark.anyio
 
 AuthHeader = Callable[[User], dict[str, str]]
 
-# Commits that the jobs name; the index-worker never reads a clone.
+# Commits that the clone does not hold, for jobs that have no files to read or must not read them.
 FIRST_SHA = "1111111111111111111111111111111111111111"
 SECOND_SHA = "2222222222222222222222222222222222222222"
+
+
+@pytest.fixture
+async def clone_path(tmp_path: Path) -> Path:
+    """The repository's clone, with one commit of a README and a module."""
+    clone_path = await create_repository(tmp_path / "clones" / str(HELLO_WORLD_ID))
+    write_file(clone_path / "README.md", "# Shop\n")
+    write_file(clone_path / "shop" / "cart.py", "def add(cart): ...\n")
+    await commit_all(clone_path, "first commit")
+    return clone_path
 
 
 @pytest.fixture
@@ -26,18 +46,24 @@ def index_worker(
     session_factory: async_sessionmaker[AsyncSession],
     producer: RecordingProducer,
     status_channel: RecordingChannel,
+    chunk_index: ChunkIndex,
+    clone_path: Path,
 ) -> IndexWorker:
-    return IndexWorker(session_factory, producer, status_channel)
+    return IndexWorker(session_factory, producer, status_channel, chunk_index, clone_path.parent)
 
 
 @pytest.fixture
 async def repository(session: AsyncSession) -> Repository:
     """octocat/Hello-World during its first sync."""
+    return await save_repository(session, HELLO_WORLD_ID, "Hello-World")
+
+
+async def save_repository(session: AsyncSession, github_id: int, name: str) -> Repository:
     repository = Repository(
-        github_id=HELLO_WORLD_ID,
+        github_id=github_id,
         owner="octocat",
-        name="Hello-World",
-        url="https://github.com/octocat/Hello-World",
+        name=name,
+        url=f"https://github.com/octocat/{name}",
         default_branch="main",
         is_archived=False,
         stars=80,
@@ -67,10 +93,18 @@ async def save_analysed_job(
     session: AsyncSession,
     repository: Repository,
     status: SyncJobStatus = SyncJobStatus.INDEXING,
+    head_sha: str = FIRST_SHA,
 ) -> AnalysisReady:
     """Save a job that the analysis-worker analysed, at the given stage, and return its event."""
-    job = await save_job(session, repository, status, FIRST_SHA)
-    return AnalysisReady(repository_id=repository.id, sync_job_id=job.id, head_sha=FIRST_SHA)
+    job = await save_job(session, repository, status, head_sha)
+    return AnalysisReady(repository_id=repository.id, sync_job_id=job.id, head_sha=head_sha)
+
+
+async def save_files(session: AsyncSession, repository: Repository, paths: list[str]) -> None:
+    """Store the paths as the repository's file inventory, as the analysis-worker does."""
+    files = [InventoryFile(path, None, 0, None, None) for path in paths]
+    await replace_files(session, repository.id, files)
+    await session.commit()
 
 
 async def read_job(session: AsyncSession, sync_job_id: int) -> SyncJob:
@@ -78,11 +112,118 @@ async def read_job(session: AsyncSession, sync_job_id: int) -> SyncJob:
     return await session.get_one(SyncJob, sync_job_id, populate_existing=True)
 
 
-def knowledge_updated(ready: AnalysisReady) -> tuple[str, KnowledgeUpdated]:
+def knowledge_updated(ready: AnalysisReady, chunk_count: int = 0) -> tuple[str, KnowledgeUpdated]:
     event = KnowledgeUpdated(
-        repository_id=ready.repository_id, sync_job_id=ready.sync_job_id, head_sha=ready.head_sha
+        repository_id=ready.repository_id,
+        sync_job_id=ready.sync_job_id,
+        head_sha=ready.head_sha,
+        chunk_count=chunk_count,
     )
     return Topic.KNOWLEDGE_UPDATED, event
+
+
+async def test_job_indexes_the_files_as_they_are_in_its_own_commit(
+    session: AsyncSession,
+    index_worker: IndexWorker,
+    producer: RecordingProducer,
+    repository: Repository,
+    clone_path: Path,
+    chunk_index: ChunkIndex,
+) -> None:
+    head_sha = await read_head_sha(clone_path)
+    await save_files(session, repository, ["README.md", "shop/cart.py"])
+    other_repository = await save_repository(session, HELLO_WORLD_ID + 1, "Spoon-Knife")
+    await save_files(session, other_repository, ["index.html"])
+    ready = await save_analysed_job(session, repository, head_sha=head_sha)
+    # Meanwhile the analysis-worker has checked out the commit of a newer job.
+    write_file(clone_path / "README.md", "# Shop, second version\n")
+    await commit_all(clone_path, "second commit")
+
+    await index_worker.handle(ready)
+
+    assert await read_texts(chunk_index) == ["# Shop", "def add(cart): ..."]
+    assert producer.sent == [knowledge_updated(ready, chunk_count=2)]
+
+
+async def test_next_job_embeds_only_new_text_and_drops_the_chunks_of_deleted_files(
+    session: AsyncSession,
+    index_worker: IndexWorker,
+    producer: RecordingProducer,
+    repository: Repository,
+    clone_path: Path,
+    chunk_index: ChunkIndex,
+    model_service: FakeModelService,
+) -> None:
+    first_sha = await read_head_sha(clone_path)
+    await save_files(session, repository, ["README.md", "shop/cart.py"])
+    await index_worker.handle(await save_analysed_job(session, repository, head_sha=first_sha))
+    model_service.embedded_texts.clear()
+    write_file(clone_path / "docs" / "prices.md", "# Prices\n")
+    (clone_path / "shop" / "cart.py").unlink()
+    await commit_all(clone_path, "second commit")
+    second_sha = await read_head_sha(clone_path)
+    await save_files(session, repository, ["README.md", "docs/prices.md"])
+
+    ready = await save_analysed_job(session, repository, head_sha=second_sha)
+    await index_worker.handle(ready)
+
+    assert model_service.embedded_texts == ["octocat/Hello-World docs/prices.md\nPrices\n# Prices"]
+    commit_of_text = {
+        payload["text"]: payload["commit_sha"] for payload in await read_payloads(chunk_index)
+    }
+    assert commit_of_text == {"# Shop": first_sha, "# Prices": second_sha}
+    assert producer.sent[-1] == knowledge_updated(ready, chunk_count=2)
+
+
+async def test_job_overtaken_while_its_text_is_embedded_is_closed_without_finishing(
+    session: AsyncSession,
+    index_worker: IndexWorker,
+    producer: RecordingProducer,
+    repository: Repository,
+    clone_path: Path,
+    model_service: FakeModelService,
+) -> None:
+    await save_files(session, repository, ["README.md"])
+    head_sha = await read_head_sha(clone_path)
+    ready = await save_analysed_job(session, repository, head_sha=head_sha)
+
+    async def store_facts_of_a_newer_job() -> None:
+        await save_job(session, repository, SyncJobStatus.INDEXING, SECOND_SHA)
+
+    model_service.before_answer = store_facts_of_a_newer_job
+
+    await index_worker.handle(ready)
+
+    job = await read_job(session, ready.sync_job_id)
+    assert job.status == SyncJobStatus.FAILED
+    assert job.error is not None and job.error.startswith("replaced by sync job")
+    await session.refresh(repository)
+    assert repository.last_synced_sha is None
+    assert producer.sent == []
+
+
+async def test_job_can_be_tried_again_after_the_model_service_failed(
+    session: AsyncSession,
+    index_worker: IndexWorker,
+    producer: RecordingProducer,
+    repository: Repository,
+    clone_path: Path,
+    model_service: FakeModelService,
+) -> None:
+    await save_files(session, repository, ["README.md"])
+    head_sha = await read_head_sha(clone_path)
+    ready = await save_analysed_job(session, repository, head_sha=head_sha)
+    model_service.requests_until_failure = 0
+    with pytest.raises(ModelServiceFailed):
+        await index_worker.handle(ready)
+    assert (await read_job(session, ready.sync_job_id)).status == SyncJobStatus.INDEXING
+    assert producer.sent == []
+
+    model_service.requests_until_failure = None
+    await index_worker.handle(ready)
+
+    assert (await read_job(session, ready.sync_job_id)).status == SyncJobStatus.SUCCEEDED
+    assert producer.sent == [knowledge_updated(ready, chunk_count=1)]
 
 
 async def test_finished_job_records_its_commit_and_shows_the_repository_indexed(
@@ -154,6 +295,8 @@ async def test_job_replaced_by_a_newer_job_with_stored_facts_is_closed_without_f
     status_channel: RecordingChannel,
 ) -> None:
     ready = await save_analysed_job(session, repository)
+    # The newer job stored these. Reading them in this job's commit would fail.
+    await save_files(session, repository, ["README.md"])
     newer_job = await save_job(session, repository, newer_status, SECOND_SHA)
 
     await index_worker.handle(ready)
@@ -173,15 +316,18 @@ async def test_event_delivered_again_sends_its_event_again_without_finishing_aga
     index_worker: IndexWorker,
     producer: RecordingProducer,
     repository: Repository,
+    chunk_index: ChunkIndex,
 ) -> None:
     # The job was finished, but the worker stopped before Kafka took knowledge.updated.
     ready = await save_analysed_job(session, repository, SyncJobStatus.SUCCEEDED)
+    chunks = chunk_files({"README.md": b"# Shop"}, "octocat/Hello-World")
+    await chunk_index.replace_chunks(repository.github_id, FIRST_SHA, chunks)
 
     await index_worker.handle(ready)
 
     await session.refresh(repository)
     assert repository.last_synced_sha is None
-    assert producer.sent == [knowledge_updated(ready)]
+    assert producer.sent == [knowledge_updated(ready, chunk_count=1)]
 
 
 async def test_event_of_a_failed_job_is_skipped(

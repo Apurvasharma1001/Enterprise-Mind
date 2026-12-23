@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -8,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, MockTransport
+from qdrant_client import AsyncQdrantClient, QdrantClient, models
 from redis.asyncio import Redis
 from sqlalchemy import URL, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -32,8 +33,11 @@ from app.db.models import (
 )
 from app.db.session import build_database_url
 from app.github.client import GitHubClient
+from app.knowledge.vector_writer import ChunkIndex
 from app.main import create_app
+from app.retrieval.model_service_client import ModelServiceClient
 from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
+from tests.fake_model_service import FakeModelService
 from tests.github_replies import FakeGitHub
 from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
@@ -42,6 +46,8 @@ ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 DEMO_SEED_FILE = Path(__file__).resolve().parents[3] / "data" / "seed" / "hierarchy.toml"
 # Tests use their own Redis database and empty it, so a running server's refresh tokens survive.
 TEST_REDIS_DATABASE = 15
+# Tests delete their Qdrant collection, so they use one beside the app's.
+TEST_COLLECTION = "chunks_test"
 
 
 def build_alembic_config(database_url: URL) -> Config:
@@ -192,6 +198,39 @@ async def redis() -> AsyncIterator[Redis]:
     yield redis_client
     await redis_client.flushdb()
     await redis_client.aclose()
+
+
+@pytest.fixture
+def model_service() -> FakeModelService:
+    """Stands in for the model service and keeps the texts that were embedded."""
+    return FakeModelService()
+
+
+@pytest.fixture(scope="session")
+def qdrant_url() -> Iterator[str]:
+    """The address of Qdrant, which has no test collection when a run starts and when it ends."""
+    qdrant = QdrantClient(url=Settings().qdrant_url)
+    qdrant.delete_collection(TEST_COLLECTION)
+    yield Settings().qdrant_url
+    qdrant.delete_collection(TEST_COLLECTION)
+    qdrant.close()
+
+
+@pytest.fixture
+async def chunk_index(
+    qdrant_url: str, model_service: FakeModelService
+) -> AsyncIterator[ChunkIndex]:
+    """An empty search index in the test collection, which the first test creates."""
+    qdrant = AsyncQdrantClient(url=qdrant_url)
+    transport = MockTransport(model_service.answer)
+    async with ModelServiceClient("http://model-service.test", transport) as client:
+        chunk_index = ChunkIndex(qdrant, client, TEST_COLLECTION)
+        await chunk_index.create_if_missing()
+        # A filter without conditions matches every point. Creating the collection for each test
+        # would take almost a second every time.
+        await qdrant.delete(TEST_COLLECTION, models.Filter())
+        yield chunk_index
+    await qdrant.close()
 
 
 @pytest.fixture

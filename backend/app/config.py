@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     qdrant_url: str
     redis_url: str
     kafka_bootstrap_servers: str
+    model_service_url: str
     # The workers keep a clone of each repository here: outside this project's own repository,
     # and on the WSL2 disk, where git is fast (D-42).
     clones_path: Path

@@ -5,7 +5,6 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 from math import ceil
-from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -51,14 +50,23 @@ class Chunk:
     text: str
 
 
-def chunk_file(clone_path: Path, path: str, repository_name: str) -> list[Chunk]:
-    """Cut a file of a clone into chunks; a file that the search leaves out gives none."""
+def chunk_files(content_of_path: dict[str, bytes], repository_name: str) -> list[Chunk]:
+    """Cut a repository's files into chunks, given the content of each path."""
+    return [
+        chunk
+        for path, content in content_of_path.items()
+        for chunk in chunk_file(path, content, repository_name)
+    ]
+
+
+def chunk_file(path: str, content: bytes, repository_name: str) -> list[Chunk]:
+    """Cut a file into chunks; a file that the search leaves out gives none."""
     language = detect_language(path)
     kind = find_chunk_kind(path, language)
     if kind is None:
         return []
     try:
-        lines, parts = read_lines_and_parts(clone_path, path, language)
+        lines, parts = read_lines_and_parts(path, content, language)
     except ValidationError:
         logger.warning("skipped notebook %s, which has no readable cells", path)
         return []
@@ -95,12 +103,14 @@ def find_chunk_kind(path: str, language: str | None) -> ChunkKind | None:
 
 
 def read_lines_and_parts(
-    clone_path: Path, path: str, language: str | None
+    path: str, content: bytes, language: str | None
 ) -> tuple[list[str], list[Part]]:
     """Read a file's lines and find its parts by the rules of its language."""
     # A stray byte that is not UTF-8 should not hide the rest of the file, and utf-8-sig leaves
     # out the byte order mark that some editors write first.
-    text = (clone_path / path).read_text(encoding="utf-8-sig", errors="replace")
+    text = content.decode("utf-8-sig", errors="replace")
+    # Windows ends a line with "\r\n".
+    text = text.replace("\r\n", "\n")
     if language == NOTEBOOK_LANGUAGE:
         return read_notebook(text)
     lines = text.split("\n")

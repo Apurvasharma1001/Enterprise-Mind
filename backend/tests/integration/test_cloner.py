@@ -9,6 +9,7 @@ from app.github.cloner import (
     fetch_branch,
     has_commit,
     list_changed_paths,
+    read_files,
     read_head_sha,
     run_git,
 )
@@ -130,6 +131,41 @@ async def test_checkout_moves_the_files_to_the_commit_it_is_given(
     assert (clone_path / "README.md").read_text() == "# Demo, second version\n"
     await checkout_commit(clone_path, first_sha)
     assert (clone_path / "README.md").read_text() == "# Demo\n"
+
+
+async def test_files_are_read_as_they_are_in_a_commit_that_is_not_checked_out(
+    source: Path,
+) -> None:
+    first_sha = await read_head_sha(source)
+    (source / "README.md").write_text("# Demo, second version\n")
+    (source / "data" / "sales.csv").unlink()
+    await commit_all(source, "second commit")
+
+    content_of_path = await read_files(source, first_sha, ["data/sales.csv", "README.md"])
+
+    assert content_of_path == {"data/sales.csv": b"month,total\n", "README.md": b"# Demo\n"}
+
+
+async def test_files_are_read_byte_for_byte_whatever_their_names(source: Path) -> None:
+    contents = {
+        "empty.py": b"",
+        "monthly report.md": b"Sales\r\nwent up.",
+        "two\nlines.txt": b"a\0b\n\0",
+        "caf\N{LATIN SMALL LETTER E WITH ACUTE}.txt": b"\xff\xfe",
+        "gone missing": b"found missing",
+    }
+    for path, content in contents.items():
+        (source / path).write_bytes(content)
+    await commit_all(source, "add files")
+
+    assert await read_files(source, await read_head_sha(source), list(contents)) == contents
+
+
+async def test_reading_a_file_that_the_commit_lacks_fails(source: Path) -> None:
+    head_sha = await read_head_sha(source)
+
+    with pytest.raises(GitCommandFailed, match=f"no setup.py in commit {head_sha}"):
+        await read_files(source, head_sha, ["README.md", "setup.py"])
 
 
 async def test_clone_holds_its_commits_but_not_unknown_ones(source: Path, tmp_path: Path) -> None:
