@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from app.analysis.completion_signals import ChecklistItem
 from app.analysis.dataset_detector import DetectedDataset
 from app.analysis.dataset_rules import DatasetKind, DetectionRule
 from app.analysis.repository_analysis import analyze_clone
@@ -62,6 +63,19 @@ async def test_analysis_finds_the_files_technologies_datasets_and_contributors(
     assert contributors == [
         ("583231+octocat@users.noreply.github.com", "octocat", ["report.py"]),
         ("author@example.com", None, ["data/sales.csv", "requirements.txt"]),
+    ]
+
+
+async def test_checklist_comes_from_the_main_readme_only(tmp_path: Path) -> None:
+    repository_path = await create_repository(tmp_path / "clone")
+    write_file(repository_path / "README.md", "# Sales reports\n\n- [x] Monthly report\n")
+    write_file(repository_path / "examples" / "README.md", "- [ ] An example\n")
+    await commit_all(repository_path, "describe the reports")
+
+    analysis = await analyze_clone(repository_path, [])
+
+    assert analysis.checklist_items == [
+        ChecklistItem("README.md", 3, "Monthly report", is_done=True)
     ]
 
 

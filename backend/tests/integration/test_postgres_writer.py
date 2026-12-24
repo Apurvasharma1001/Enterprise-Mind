@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.analysis.completion_signals import ChecklistItem
 from app.analysis.contributors import Contributor, FileModification
 from app.analysis.dataset_detector import DetectedDataset
 from app.analysis.dataset_rules import DatasetKind, DetectionRule
@@ -15,6 +16,7 @@ from app.db.models import (
     Dataset,
     Issue,
     Milestone,
+    ReadmeChecklistItem,
     Release,
     Repository,
     RepositoryContributor,
@@ -25,6 +27,7 @@ from app.db.models import (
 )
 from app.github.repository_facts import GitHubIssue, GitHubMilestone, GitHubRelease
 from app.knowledge.postgres_writer import (
+    replace_checklist_items,
     replace_contributors,
     replace_datasets,
     replace_files,
@@ -53,6 +56,7 @@ MNIST = DetectedDataset(
 ISSUE = GitHubIssue(1, False, "Refund a payment", "open", CHANGED_AT, None, "Version 1")
 RELEASE = GitHubRelease("v0.1.0", CHANGED_AT)
 MILESTONE = GitHubMilestone("Version 1", "open", 1, 0, None)
+CHECKLIST_ITEM = ChecklistItem("README.md", 7, "Refund a payment", is_done=False)
 REPOSITORY_COLUMNS = {
     "repo_files": RepositoryFile.repository_id,
     "repo_technologies": RepositoryTechnology.repository_id,
@@ -61,6 +65,7 @@ REPOSITORY_COLUMNS = {
     "issues": Issue.repository_id,
     "releases": Release.repository_id,
     "milestones": Milestone.repository_id,
+    "readme_checklist_items": ReadmeChecklistItem.repository_id,
 }
 
 
@@ -103,6 +108,7 @@ async def store_facts(session: AsyncSession, repository_id: int, *paths: str) ->
     await replace_issues(session, repository_id, [ISSUE])
     await replace_releases(session, repository_id, [RELEASE])
     await replace_milestones(session, repository_id, [MILESTONE])
+    await replace_checklist_items(session, repository_id, [CHECKLIST_ITEM])
 
 
 async def remove_facts(session: AsyncSession, repository_id: int) -> None:
@@ -114,6 +120,7 @@ async def remove_facts(session: AsyncSession, repository_id: int) -> None:
     await replace_issues(session, repository_id, [])
     await replace_releases(session, repository_id, [])
     await replace_milestones(session, repository_id, [])
+    await replace_checklist_items(session, repository_id, [])
 
 
 async def count_facts(session: AsyncSession, repository_id: int) -> dict[str, int]:
@@ -148,6 +155,7 @@ async def test_storing_the_same_facts_twice_keeps_one_copy(
         "issues": 1,
         "releases": 1,
         "milestones": 1,
+        "readme_checklist_items": 1,
         "contributor_files": 2,
     }
 

@@ -1,9 +1,10 @@
-"""Run the analyzers over one checked-out commit of a repository (FR-11 to FR-15)."""
+"""Run the analyzers over one checked-out commit of a repository (FR-11 to FR-15, FR-33)."""
 
 import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.analysis.completion_signals import ChecklistItem, read_readme_checklist
 from app.analysis.contributors import Contributor, summarize_contributors
 from app.analysis.dataset_detector import DetectedDataset, detect_datasets
 from app.analysis.file_inventory import (
@@ -25,10 +26,11 @@ class RepositoryAnalysis:
     technologies: list[DetectedTechnology]
     datasets: list[DetectedDataset]
     contributors: list[Contributor]
+    checklist_items: list[ChecklistItem]
 
 
 async def analyze_clone(clone_path: Path, languages: list[str]) -> RepositoryAnalysis:
-    """Find the files, technologies, datasets and contributors of the checked-out commit."""
+    """Find the facts that the files and the history of the checked-out commit give."""
     tracked_paths = await list_tracked_files(clone_path)
     history = await read_history(clone_path)
     files = await build_file_inventory(clone_path, tracked_paths, history)
@@ -47,7 +49,7 @@ def analyze_files(
     files: list[InventoryFile],
     languages: list[str],
 ) -> RepositoryAnalysis:
-    """Read the manifests, find the datasets and sum up the contributors, given the inventory."""
+    """Find the technologies, datasets, contributors and README checklist, given the inventory."""
     file_paths = [file.path for file in files]
     # Manifests are read among the inventory's files (D-36). Datasets are looked for in every
     # tracked file, as data often sits in the binary and large files the inventory leaves out
@@ -61,4 +63,5 @@ def analyze_files(
         technologies=detect_technologies(dependencies, languages),
         datasets=detect_datasets(clone_path, paths_for_datasets),
         contributors=summarize_contributors(history, set(file_paths)),
+        checklist_items=read_readme_checklist(clone_path, file_paths),
     )

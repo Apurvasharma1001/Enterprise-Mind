@@ -11,6 +11,7 @@ from sqlalchemy import delete, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.analysis.completion_signals import ChecklistItem
 from app.analysis.contributors import Contributor
 from app.analysis.dataset_detector import DetectedDataset
 from app.analysis.dataset_rules import DatasetKind
@@ -23,6 +24,7 @@ from app.db.models import (
     Dataset,
     Issue,
     Milestone,
+    ReadmeChecklistItem,
     Release,
     RepositoryContributor,
     RepositoryDataset,
@@ -69,6 +71,17 @@ async def replace_files(
     )
     rows = [asdict(file) | {"repository_id": repository_id} for file in files]
     await insert_rows(session, RepositoryFile, rows)
+
+
+async def replace_checklist_items(
+    session: AsyncSession, repository_id: int, items: list[ChecklistItem]
+) -> None:
+    """Store the checklist of the README in place of the stored one."""
+    await session.execute(
+        delete(ReadmeChecklistItem).where(ReadmeChecklistItem.repository_id == repository_id)
+    )
+    rows = [asdict(item) | {"repository_id": repository_id} for item in items]
+    await insert_rows(session, ReadmeChecklistItem, rows)
 
 
 async def replace_technologies(

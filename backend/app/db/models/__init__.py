@@ -6,6 +6,7 @@ from app.db.models.dataset import Dataset, RepositoryDataset
 from app.db.models.github_activity import Issue, Milestone, Release
 from app.db.models.organization import Department, Organization, Team
 from app.db.models.project import Project, ProjectMember, ProjectStatus
+from app.db.models.readme_checklist_item import ReadmeChecklistItem
 from app.db.models.repository import ProjectRepository, Repository, SyncStatus
 from app.db.models.repository_file import RepositoryFile
 from app.db.models.sync_job import SyncJob, SyncJobStatus, SyncReason
@@ -24,6 +25,7 @@ __all__ = [
     "ProjectMember",
     "ProjectRepository",
     "ProjectStatus",
+    "ReadmeChecklistItem",
     "Release",
     "Repository",
     "RepositoryContributor",

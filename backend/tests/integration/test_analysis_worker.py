@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import (
+    ReadmeChecklistItem,
     Repository,
     RepositoryContributor,
     RepositoryDataset,
@@ -38,6 +39,7 @@ async def source(tmp_path: Path) -> Path:
     """A repository on the local disk that stands in for octocat/Hello-World, with one commit."""
     source_path = await create_repository(tmp_path / "source")
     write_file(source_path / "requirements.txt", "fastapi==0.115.0\n")
+    write_file(source_path / "README.md", "- [x] Monthly report\n- [ ] Yearly report\n")
     write_file(source_path / "data" / "sales.csv", "month,total\n")
     await commit_all(source_path, "first commit", "--author", ROHAN)
     return source_path
@@ -137,7 +139,7 @@ async def test_analysis_stores_the_facts_links_contributors_and_moves_the_job_on
 
     await analysis_worker.handle(snapshot)
 
-    assert await read_file_paths(session) == ["data/sales.csv", "requirements.txt"]
+    assert await read_file_paths(session) == ["README.md", "data/sales.csv", "requirements.txt"]
     technologies = await session.scalars(select(Technology.name).join(RepositoryTechnology))
     assert sorted(technologies) == ["FastAPI", "Python"]
     datasets = await session.scalars(select(RepositoryDataset.evidence_path))
@@ -146,6 +148,12 @@ async def test_analysis_stores_the_facts_links_contributors_and_moves_the_job_on
         select(RepositoryContributor.git_email, RepositoryContributor.user_id)
     )
     assert contributors.all() == [("rohan.das@technova.test", demo_users["Rohan"].id)]
+    checklist_items = await session.execute(
+        select(ReadmeChecklistItem.text, ReadmeChecklistItem.is_done).order_by(
+            ReadmeChecklistItem.line
+        )
+    )
+    assert checklist_items.all() == [("Monthly report", True), ("Yearly report", False)]
     assert (await read_job(session, snapshot.sync_job_id)).status == SyncJobStatus.INDEXING
     assert producer.sent == [analysis_ready(snapshot)]
     # The repository shows the same until the index-worker finishes the job.
@@ -171,7 +179,12 @@ async def test_job_is_analysed_at_its_own_commit_while_a_newer_job_is_still_sync
 
     await analysis_worker.handle(snapshot)
 
-    assert await read_file_paths(session) == ["data/sales.csv", "report.py", "requirements.txt"]
+    assert await read_file_paths(session) == [
+        "README.md",
+        "data/sales.csv",
+        "report.py",
+        "requirements.txt",
+    ]
     assert (await read_job(session, snapshot.sync_job_id)).status == SyncJobStatus.INDEXING
 
 
@@ -190,7 +203,7 @@ async def test_later_analysis_replaces_the_facts_of_the_earlier_one(
 
     await analysis_worker.handle(snapshot)
 
-    assert await read_file_paths(session) == ["requirements.txt"]
+    assert await read_file_paths(session) == ["README.md", "requirements.txt"]
     assert list(await session.scalars(select(RepositoryDataset.evidence_path))) == []
 
 

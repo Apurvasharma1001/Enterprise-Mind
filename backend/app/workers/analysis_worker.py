@@ -22,6 +22,7 @@ from app.events.topics import AnalysisReady, SnapshotReady, Topic
 from app.github.cloner import checkout_commit, has_commit
 from app.knowledge.contributor_links import link_contributors
 from app.knowledge.postgres_writer import (
+    replace_checklist_items,
     replace_contributors,
     replace_datasets,
     replace_files,
@@ -104,6 +105,7 @@ async def store_analysis(
     await replace_technologies(session, repository_id, analysis.technologies)
     await replace_datasets(session, repository_id, analysis.datasets)
     await replace_contributors(session, repository_id, analysis.contributors)
+    await replace_checklist_items(session, repository_id, analysis.checklist_items)
     await link_contributors(session)
 
 

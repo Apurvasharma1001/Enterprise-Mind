@@ -1,6 +1,7 @@
 """Find the parts of a file, such as functions, classes and headings, and their rows (D-54)."""
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import tree_sitter_java
@@ -101,7 +102,21 @@ def read_name(definition: Node) -> str | None:
 
 def find_headings(lines: list[str]) -> list[Part]:
     """Find the headings of a Markdown text, each with the text and the subheadings below it."""
-    headings = []
+    # In a code block "# start the server" is a comment.
+    headings = [
+        (row, len(heading[1]), heading[2])
+        for row, line in skip_code_blocks(lines)
+        if (heading := HEADING.match(line))
+    ]
+    parts = []
+    for number, (row, level, name) in enumerate(headings, start=1):
+        end_rows = (end for end, next_level, _ in headings[number:] if next_level <= level)
+        parts.append(Part(row, next(end_rows, len(lines)), name))
+    return parts
+
+
+def skip_code_blocks(lines: list[str]) -> Iterator[tuple[int, str]]:
+    """Yield the lines of a Markdown text that are not in a code block, each with its row."""
     open_fence = None
     for row, line in enumerate(lines):
         if fence := FENCE.match(line):
@@ -109,14 +124,8 @@ def find_headings(lines: list[str]) -> list[Part]:
                 open_fence = fence[1]
             elif fence[1].startswith(open_fence):
                 open_fence = None
-        # In a code block "# start the server" is a comment.
-        elif open_fence is None and (heading := HEADING.match(line)):
-            headings.append((row, len(heading[1]), heading[2]))
-    parts = []
-    for number, (row, level, name) in enumerate(headings, start=1):
-        end_rows = (end for end, next_level, _ in headings[number:] if next_level <= level)
-        parts.append(Part(row, next(end_rows, len(lines)), name))
-    return parts
+        elif open_fence is None:
+            yield row, line
 
 
 def read_notebook(text: str) -> tuple[list[str], list[Part]]:

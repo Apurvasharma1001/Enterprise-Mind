@@ -32,6 +32,7 @@ TABLES = {
     "repo_datasets",
     "contributors",
     "contributor_files",
+    "readme_checklist_items",
 }
 # Written against the schema of revision 0001, in which a supervisor has no department.
 INSERT_SUPERVISOR_WITH_TEAM = """
