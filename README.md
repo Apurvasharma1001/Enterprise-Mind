@@ -104,7 +104,7 @@ cd backend
 uv run python -m app.workers.analysis_worker
 ```
 
-For each synced job it checks out the job's own commit in the clone, stores the repository's files, technologies, datasets and contributors, links contributors to people by their commit emails and GitHub usernames, and hands the job on to the index-worker at the stage `indexing` (SRS D-43). Tests and their fixtures count as files but not as technologies or datasets, and a loader call written in a comment, or in a document other than a README, does not count as using a dataset (SRS D-46). Files that a repository's `.gitattributes` marks `linguist-vendored` or `linguist-generated`, such as this project's demo repository stories, are left out altogether (SRS D-48). Ctrl+C stops it; an analysis it was in the middle of runs again at the next start.
+For each synced job it checks out the job's own commit in the clone, stores the repository's files, technologies, datasets, contributors and the checklist of its README, links contributors to people by their commit emails and GitHub usernames, and hands the job on to the index-worker at the stage `indexing` (SRS D-43). Tests and their fixtures count as files but not as technologies or datasets, and a loader call written in a comment, or in a document other than a README, does not count as using a dataset (SRS D-46). Files that a repository's `.gitattributes` marks `linguist-vendored` or `linguist-generated`, such as this project's demo repository stories, are left out altogether (SRS D-48). Ctrl+C stops it; an analysis it was in the middle of runs again at the next start.
 
 Run the index-worker in a fourth WSL2 shell. It needs the model service, so first wait until `docker compose ps` shows that as `healthy`:
 
@@ -143,6 +143,16 @@ uv run python -m scripts.search_as_user karan.malhotra@technova.test "How does s
 ```
 
 PostgreSQL first lists the repositories that the person may see, and Qdrant searches only those, by meaning and by words. The reranker then has a second vote on the order of the 30 best chunks (SRS D-56). Each line names a repository, a file, its lines and the functions or headings in them. Both people ask the same question, but Rohan gets files of the Platform team's repositories and Karan only files of the Analytics team's.
+
+The facts of a project need no search. Fixed queries read them from PostgreSQL (SRS D-57), and this prints them as a demo person sees them:
+
+```bash
+uv run python -m scripts.show_project_facts vikram.singh@technova.test "payment service"
+uv run python -m scripts.show_project_facts ananya.gupta@technova.test ml-pipeline --language Python
+uv run python -m scripts.show_project_facts karan.malhotra@technova.test "payment service"
+```
+
+It names the project's status, how complete it is, its people, technologies, datasets and files, with links to the files on GitHub that show them. Completion is an estimate: the range from the lowest to the highest of the signals listed below it. `--language` and `--folder` list the matching files instead of counting all of them. The last command finds nothing, because the Payment Service belongs to another team than Karan's; a project that does not exist gets the same reply.
 
 `evaluation/benchmark` holds two files of questions, each with the files and lines that answer it: 30 written for this purpose, and 106 that each ask what one function or class does. This measures how early the search finds an answer:
 

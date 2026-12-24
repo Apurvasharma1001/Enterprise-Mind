@@ -93,7 +93,7 @@ enterprisemind/
         dataset_rules.py        patterns for datasets named in code, notebooks and READMEs
         contributors.py         each author's commits and changed files, without bots
         repository_analysis.py  the analyzers in order over one checked-out commit
-        completion_signals.py
+        completion_signals.py   checklist items of the README (D-57)
         outline.py              functions, classes, headings and notebook cells of a file
         chunker.py              files cut into chunks for the search index
       knowledge/                Knowledge Maintenance Agent
@@ -103,7 +103,10 @@ enterprisemind/
         vector_writer.py        chunks and their vectors in Qdrant; embeds only the new ones
       retrieval/
         vector_search.py        Qdrant hybrid query (dense + BM25, RRF), then the reranker's second vote
-        sql_templates.py
+        sql_templates.py        the queries for a project's facts, with one scope check for all
+        project_facts.py        a project's state, people, technologies, datasets and files
+        project_estimates.py    from the state: active or not, and the range of completion
+        evidence.py             where on GitHub a fact can be checked
         cypher_templates.py
         model_service_client.py  vectors for texts, and the reranker's scores for passages
         evidence_pack.py
@@ -146,6 +149,7 @@ enterprisemind/
       publish_demo_repos.py
       seed_demo_projects.py
       search_as_user.py
+      show_project_facts.py
       measure_search.py
   data/
     seed/
@@ -210,6 +214,7 @@ cd backend && uv run python -m scripts.check_demo_token     check the demo organ
 cd backend && uv run python -m scripts.publish_demo_repos ../data/demo_repos/payment-service   publish a demo repository story
 cd backend && uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml   add the demo projects and link their repositories
 cd backend && uv run python -m scripts.search_as_user rohan.das@technova.test "How does login work?"   search as a demo person
+cd backend && uv run python -m scripts.show_project_facts rohan.das@technova.test "auth service"   print a project's facts as a demo person sees them
 cd backend && uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_questions.jsonl   measure the search
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
