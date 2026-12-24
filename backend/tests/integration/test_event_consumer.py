@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.events.producer import EventProducer
 from app.events.topics import DeadLetter, SyncRequested, dead_letter_topic
 from app.workers.consumer import Worker, run_worker
-from scripts.create_kafka_topics import create_missing_topics
+from scripts.create_kafka_topics import TopicCreationFailed, create_missing_topics
 
 pytestmark = pytest.mark.anyio
 
@@ -183,3 +183,12 @@ async def test_topic_script_creates_only_the_missing_topics() -> None:
         assert await create_missing_topics(bootstrap_servers(), [first, second]) == []
     finally:
         await delete_topics([first, second])
+
+
+async def test_topic_script_names_the_topics_that_kafka_refuses() -> None:
+    created = new_name("test")
+    try:
+        with pytest.raises(TopicCreationFailed, match=r"^no spaces: InvalidTopicError$"):
+            await create_missing_topics(bootstrap_servers(), [created, "no spaces"])
+    finally:
+        await delete_topics([created])
