@@ -25,6 +25,7 @@ from app.db.repositories.projects import (
     list_projects,
 )
 from app.github.repository_url import RepositoryReference
+from app.retrieval.vector_search import ChunkSearch
 
 pytestmark = pytest.mark.anyio
 
@@ -32,6 +33,8 @@ pytestmark = pytest.mark.anyio
 NO_SCOPE: Any = None
 # A link must stop at the scope check, before it would need GitHub.
 NO_GITHUB: Any = None
+# So must a search, before it would need Qdrant or the model service.
+NO_SERVICE: Any = None
 HELLO_WORLD = RepositoryReference(owner="octocat", name="Hello-World")
 
 SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
@@ -94,6 +97,12 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     ),
     "unlink_repository": lambda session: repository_links.unlink_repository(
         session, NO_SCOPE, 1, 1
+    ),
+    "find_chunks": lambda session: ChunkSearch(NO_SERVICE, NO_SERVICE).find_chunks(
+        session, NO_SCOPE, "How does somebody log in?", limit=10
+    ),
+    "find_candidates": lambda session: ChunkSearch(NO_SERVICE, NO_SERVICE).find_candidates(
+        session, NO_SCOPE, "How does somebody log in?"
     ),
 }
 

@@ -49,6 +49,11 @@ class Chunk:
     header: str
     text: str
 
+    @property
+    def passage(self) -> str:
+        """The text that the models read: where the lines come from, then the lines."""
+        return f"{self.header}\n{self.text}"
+
 
 def chunk_files(content_of_path: dict[str, bytes], repository_name: str) -> list[Chunk]:
     """Cut a repository's files into chunks, given the content of each path."""

@@ -94,7 +94,7 @@ class ChunkIndex:
     async def add_chunks(
         self, repository_github_id: int, commit_sha: str, chunk_of_id: dict[str, Chunk]
     ) -> None:
-        texts = [f"{chunk.header}\n{chunk.text}" for chunk in chunk_of_id.values()]
+        texts = [chunk.passage for chunk in chunk_of_id.values()]
         vectors = await self.model_service.embed_passages(texts)
         points = [
             models.PointStruct(

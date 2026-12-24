@@ -1,4 +1,4 @@
-"""Client of the model service, which turns texts into vectors (SRS 8.2, D-53)."""
+"""Client of the model service: vectors for texts and scores for passages (SRS 8.2, D-53)."""
 
 from typing import Self
 
@@ -20,8 +20,12 @@ class EmbedReply(BaseModel):
     vectors: list[list[float]]
 
 
+class RerankReply(BaseModel):
+    scores: list[float]
+
+
 class ModelServiceClient:
-    """Asks the model service for the vectors of texts."""
+    """Asks the model service for the vectors of texts and for the scores of passages."""
 
     def __init__(self, base_url: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.http = httpx.AsyncClient(
@@ -36,11 +40,25 @@ class ModelServiceClient:
 
     async def embed_passages(self, passages: list[str]) -> list[list[float]]:
         """Return the vector of each passage in their order, for up to MAX_TEXTS_PER_REQUEST."""
+        reply = await self.post("/embed", {"kind": "passage", "texts": passages})
+        return EmbedReply.model_validate_json(reply).vectors
+
+    async def embed_query(self, question: str) -> list[float]:
+        """Return the vector of a question, for comparing it with the vectors of passages."""
+        reply = await self.post("/embed", {"kind": "query", "texts": [question]})
+        return EmbedReply.model_validate_json(reply).vectors[0]
+
+    async def score_passages(self, question: str, passages: list[str]) -> list[float]:
+        """Score from 0 to 1 how well each passage answers the question, in the passages' order."""
+        reply = await self.post("/rerank", {"query": question, "passages": passages})
+        return RerankReply.model_validate_json(reply).scores
+
+    async def post(self, path: str, body: dict[str, object]) -> bytes:
         try:
-            response = await self.http.post("/embed", json={"kind": "passage", "texts": passages})
+            response = await self.http.post(path, json=body)
             response.raise_for_status()
         except httpx.HTTPError as error:
             raise ModelServiceFailed(
-                f"the model service at {self.http.base_url} gave no vectors: {error!r}"
+                f"the model service at {self.http.base_url} failed at {path}: {error!r}"
             ) from error
-        return EmbedReply.model_validate_json(response.content).vectors
+        return response.content
