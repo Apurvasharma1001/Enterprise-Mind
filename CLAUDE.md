@@ -102,10 +102,10 @@ enterprisemind/
         graph_writer.py
         vector_writer.py        chunks and their vectors in Qdrant; embeds only the new ones
       retrieval/
-        vector_search.py        Qdrant hybrid query (dense + BM25, RRF)
+        vector_search.py        Qdrant hybrid query (dense + BM25, RRF), then the reranker's second vote
         sql_templates.py
         cypher_templates.py
-        model_service_client.py  vectors for texts, and from step 6d the ranking
+        model_service_client.py  vectors for texts, and the reranker's scores for passages
         evidence_pack.py
       agents/
         state.py                workflow state (TypedDict / dataclass)
@@ -133,6 +133,7 @@ enterprisemind/
     tests/
       unit/
       integration/
+      fake_model_service.py     made-up vectors and scores instead of the model service
       github_replies.py         GitHub REST replies and a fake GitHub for the tests
       recording_channel.py      a sync status channel that also keeps what it announces
       recording_producer.py     a Kafka producer that keeps events instead of sending them
@@ -144,6 +145,8 @@ enterprisemind/
       check_demo_token.py
       publish_demo_repos.py
       seed_demo_projects.py
+      search_as_user.py
+      measure_search.py
   data/
     seed/
       hierarchy.toml            demo organization for seed_hierarchy
@@ -161,7 +164,7 @@ enterprisemind/
     export_gguf.py
     Modelfile
   evaluation/
-    benchmark/                  questions.jsonl with gold answers
+    benchmark/                  questions.jsonl with gold answers; search_*.jsonl with the files and lines that answer each question (D-56)
     run_benchmark.py
     run_leakage_tests.py
     run_ablation.py
@@ -206,6 +209,8 @@ cd backend && uv run python -m scripts.set_demo_passwords
 cd backend && uv run python -m scripts.check_demo_token     check the demo organization token
 cd backend && uv run python -m scripts.publish_demo_repos ../data/demo_repos/payment-service   publish a demo repository story
 cd backend && uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml   add the demo projects and link their repositories
+cd backend && uv run python -m scripts.search_as_user rohan.das@technova.test "How does login work?"   search as a demo person
+cd backend && uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_questions.jsonl   measure the search
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```

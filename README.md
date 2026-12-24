@@ -135,6 +135,24 @@ uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml
 
 The three workers then sync them one after another. On the development laptop, the first sync of 31 repositories took just under five minutes, and a later one that also filled the search index just under four. The script adds each project in the name of its first member, with the rights that person has in the API. It leaves projects that exist as they are and adds only the members and repositories they lack, so it can run again, for example after GitHub's rate limit stopped it.
 
+Once the repositories are indexed, you can search them in the name of a demo person:
+
+```bash
+uv run python -m scripts.search_as_user rohan.das@technova.test "How does somebody log in?"
+uv run python -m scripts.search_as_user karan.malhotra@technova.test "How does somebody log in?"
+```
+
+PostgreSQL first lists the repositories that the person may see, and Qdrant searches only those, by meaning and by words. The reranker then has a second vote on the order of the 30 best chunks (SRS D-56). Each line names a repository, a file, its lines and the functions or headings in them. Both people ask the same question, but Rohan gets files of the Platform team's repositories and Karan only files of the Analytics team's.
+
+`evaluation/benchmark` holds two files of questions, each with the files and lines that answer it: 30 written for this purpose, and 106 that each ask what one function or class does. This measures how early the search finds an answer:
+
+```bash
+uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_questions.jsonl
+uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_function_questions.jsonl
+```
+
+It prints the share of questions with a right chunk among the first 1, 3, 5 and 10, and the mean of 1 / place (MRR), before and after the reranker's vote. Questions about repositories that the person may not see are left out. The public repositories go on changing, so after a new sync the numbers can differ a little.
+
 The model service turns text into vectors and scores how well a passage answers a query (SRS D-53). To try it, open http://localhost:8001/docs and run `POST /rerank` with a `query` and a few `passages`: the reply has one score from 0 to 1 per passage, in the order of the passages. `POST /embed` takes up to 64 texts and their `kind`, `query` or `passage`, and returns 768 numbers for each. Both models run on the GPU. To move them to the processor, set `MODEL_DEVICE=cpu` in `.env` and run `docker compose up -d` again.
 
 Its tests run without PyTorch, with a stand-in for the models. The checks of the real models, marked `live`, ask the running container:
@@ -147,4 +165,4 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.
+The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.
