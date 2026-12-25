@@ -1,0 +1,80 @@
+"""Find the projects that a name or a question means, among those the user may see (D-60)."""
+
+import re
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.access_scope import AccessScope
+from app.retrieval.project_facts import read_rows
+from app.retrieval.sql_templates import PROJECT_NAMES
+
+# How alike two names have to be, from 0 to 1, to differ only by a typing mistake. "Auth Service"
+# with one wrong letter is at 0.91; "Auth Service" and "Payment Service" are at 0.72.
+TYPING_MISTAKE_LIKENESS = 0.85
+# These stand around a name without belonging to it, as in "our auth service repo".
+GENERAL_WORDS = {"our", "my", "this", "that", "the", "project", "repository", "repo"}
+
+
+@dataclass(frozen=True)
+class FoundProject:
+    project_id: int
+    project_name: str
+    team_name: str
+    # With their owners, such as "octocat/Hello-World".
+    repository_names: list[str]
+
+
+async def find_projects(session: AsyncSession, scope: AccessScope, name: str) -> list[FoundProject]:
+    """Find the projects in scope that have this name, or link a repository that has it.
+
+    If none has it, the closest name counts, as long as only a typing mistake lies between them.
+    """
+    rated = [
+        (rate_likeness(name, project), project)
+        for project in await list_named_projects(session, scope)
+    ]
+    highest = max((likeness for likeness, _ in rated), default=0)
+    if highest < TYPING_MISTAKE_LIKENESS:
+        return []
+    return [project for likeness, project in rated if likeness == highest]
+
+
+async def find_projects_in_question(
+    session: AsyncSession, scope: AccessScope, question: str
+) -> list[FoundProject]:
+    """Find the projects in scope whose own name stands in a question.
+
+    Names of repositories do not count, because some are ordinary words, as in pytorch/examples.
+    """
+    asked = f" {' '.join(split_words(question))} "
+    return [
+        project
+        for project in await list_named_projects(session, scope)
+        if f" {' '.join(split_words(project.project_name))} " in asked
+    ]
+
+
+async def list_named_projects(session: AsyncSession, scope: AccessScope) -> list[FoundProject]:
+    """List every project in scope with the names it can be called by."""
+    return [FoundProject(**row) for row in await read_rows(session, scope, PROJECT_NAMES)]
+
+
+def rate_likeness(name: str, project: FoundProject) -> float:
+    """Say how alike a name is to the closest name of a project; 1 means the same."""
+    wanted = normalize_name(name)
+    # Two full names of the same owner are alike because of the owner, so these have to be equal.
+    if wanted in [normalize_name(full_name) for full_name in project.repository_names]:
+        return 1
+    names = [project.project_name, *(each.partition("/")[2] for each in project.repository_names)]
+    return max(SequenceMatcher(None, wanted, normalize_name(each)).ratio() for each in names)
+
+
+def normalize_name(name: str) -> str:
+    """Reduce a name to what tells it apart: "the crop-prediction repo" is "Crop Prediction"."""
+    return "".join(word for word in split_words(name) if word not in GENERAL_WORDS)
+
+
+def split_words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.lower())

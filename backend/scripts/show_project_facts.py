@@ -21,19 +21,18 @@ from app.retrieval.project_estimates import SignalName, estimate_completion, jud
 from app.retrieval.project_facts import (
     DatasetFact,
     FileFact,
-    FoundProject,
     MilestoneFact,
     PersonFact,
     ProjectState,
     RepositoryFact,
     TechnologyFact,
-    find_projects,
     list_datasets,
     list_files,
     list_people,
     list_technologies,
     read_project_state,
 )
+from app.retrieval.project_names import FoundProject, find_projects
 from scripts.seed_demo_projects import SeedNotApplicable, find_person
 
 SHOWN_PEOPLE = 10

@@ -24,17 +24,9 @@ from app.retrieval.sql_templates import (
     FILES,
     MILESTONES,
     PEOPLE,
-    PROJECTS_BY_NAME,
     REPOSITORY_STATES,
     TECHNOLOGIES,
 )
-
-
-@dataclass(frozen=True)
-class FoundProject:
-    project_id: int
-    project_name: str
-    team_name: str
 
 
 @dataclass(frozen=True)
@@ -123,12 +115,6 @@ class FileFact:
     language: str | None
     size_bytes: int
     evidence: Evidence
-
-
-async def find_projects(session: AsyncSession, scope: AccessScope, name: str) -> list[FoundProject]:
-    """Find the projects in scope that have this name, or link a repository that has it."""
-    rows = await read_rows(session, scope, PROJECTS_BY_NAME, name=name)
-    return [FoundProject(**row) for row in rows]
 
 
 async def read_project_state(

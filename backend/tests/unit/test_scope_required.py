@@ -25,7 +25,7 @@ from app.db.repositories.projects import (
     list_projects,
 )
 from app.github.repository_url import RepositoryReference
-from app.retrieval import project_facts, project_graph
+from app.retrieval import project_facts, project_graph, project_names
 from app.retrieval.vector_search import ChunkSearch
 
 pytestmark = pytest.mark.anyio
@@ -99,7 +99,10 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "unlink_repository": lambda session: repository_links.unlink_repository(
         session, NO_SCOPE, 1, 1
     ),
-    "find_projects": lambda session: project_facts.find_projects(session, NO_SCOPE, "Search"),
+    "find_projects": lambda session: project_names.find_projects(session, NO_SCOPE, "Search"),
+    "find_projects_in_question": lambda session: project_names.find_projects_in_question(
+        session, NO_SCOPE, "Who works on Search?"
+    ),
     "read_project_state": lambda session: project_facts.read_project_state(session, NO_SCOPE, 1),
     "list_people": lambda session: project_facts.list_people(session, NO_SCOPE, 1),
     "list_technologies": lambda session: project_facts.list_technologies(session, NO_SCOPE, 1),

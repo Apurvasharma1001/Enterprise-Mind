@@ -17,7 +17,6 @@ from app.auth.access_scope import resolve_access_scope
 from app.config import Settings
 from app.db.session import create_database_engine, create_session_factory
 from app.knowledge.graph_writer import create_graph_driver
-from app.retrieval.project_facts import find_projects
 from app.retrieval.project_graph import (
     Connection,
     SharedItem,
@@ -25,6 +24,7 @@ from app.retrieval.project_graph import (
     list_shared_items,
     read_project_graph,
 )
+from app.retrieval.project_names import find_projects
 from scripts.seed_demo_projects import SeedNotApplicable, find_person
 from scripts.show_project_facts import describe_evidence
 

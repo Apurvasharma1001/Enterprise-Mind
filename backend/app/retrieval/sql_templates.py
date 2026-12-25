@@ -4,19 +4,18 @@ The Planner chooses what to read and names the project; it never writes SQL. Eve
 projects whose team is in the scope, so a project outside it gives no rows.
 """
 
-# Names are compared by their letters and digits, so "crop-prediction" finds "Crop Prediction".
-PROJECTS_BY_NAME = """
-SELECT DISTINCT p.id AS project_id, p.name AS project_name, t.name AS team_name
+# Which of these names a question means is decided in project_names.py.
+PROJECT_NAMES = """
+SELECT
+    p.id AS project_id, p.name AS project_name, t.name AS team_name,
+    array_remove(array_agg(r.owner || '/' || r.name ORDER BY r.owner, r.name), NULL)
+        AS repository_names
 FROM projects p
 JOIN teams t ON t.id = p.team_id
 LEFT JOIN project_repositories link ON link.project_id = p.id
 LEFT JOIN repositories r ON r.id = link.repository_id
 WHERE p.team_id = ANY(:team_ids)
-    AND regexp_replace(lower(:name), '[^[:alnum:]]', '', 'g') IN (
-        regexp_replace(lower(p.name), '[^[:alnum:]]', '', 'g'),
-        regexp_replace(lower(r.name), '[^[:alnum:]]', '', 'g'),
-        regexp_replace(lower(r.owner || r.name), '[^[:alnum:]]', '', 'g')
-    )
+GROUP BY p.id, t.id
 ORDER BY p.name, t.name
 """
 

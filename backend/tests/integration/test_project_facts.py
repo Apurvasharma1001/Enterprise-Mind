@@ -19,7 +19,6 @@ from app.db.models import (
     ProjectStatus,
     Repository,
     Role,
-    Team,
     User,
 )
 from app.github.repository_facts import GitHubIssue, GitHubMilestone, GitHubRelease
@@ -38,18 +37,17 @@ from app.retrieval.evidence import Evidence
 from app.retrieval.project_facts import (
     ChecklistFact,
     DatasetFact,
-    FoundProject,
     MilestoneFact,
     PersonFact,
     RepositoryFact,
     TechnologyFact,
-    find_projects,
     list_datasets,
     list_files,
     list_people,
     list_technologies,
     read_project_state,
 )
+from app.retrieval.project_names import find_projects
 
 pytestmark = pytest.mark.anyio
 
@@ -149,64 +147,6 @@ async def test_project_of_another_team_reads_like_one_that_does_not_exist(
     assert not out_of_scope
     assert out_of_scope == await read(session, rohan_scope, unused_id)
     assert await read(session, rohan_scope, synced_projects["Deploy Pipeline"].id)
-
-
-@pytest.mark.parametrize(
-    "name",
-    ["Payment Gateway", "payment-gateway", "payment_gateway", "PaymentGateway", "gateway-api"],
-)
-async def test_project_is_found_by_its_name_or_its_repositorys_name_in_any_spelling(
-    session: AsyncSession,
-    demo_users: dict[str, User],
-    synced_projects: dict[str, Project],
-    linked_repositories: dict[str, Repository],
-    name: str,
-) -> None:
-    linked_repositories["Payment Gateway"].name = "gateway-api"
-    vikram_scope = await scope_of(session, demo_users["Vikram"])
-
-    found = await find_projects(session, vikram_scope, name)
-
-    project_id = synced_projects["Payment Gateway"].id
-    assert found == [FoundProject(project_id, "Payment Gateway", "Payments")]
-
-
-async def test_project_is_found_by_the_full_name_of_its_repository(
-    session: AsyncSession, demo_users: dict[str, User], synced_projects: dict[str, Project]
-) -> None:
-    vikram_scope = await scope_of(session, demo_users["Vikram"])
-
-    found = await find_projects(session, vikram_scope, "technova/payment-gateway")
-
-    assert [project.project_name for project in found] == ["Payment Gateway"]
-
-
-async def test_name_that_two_teams_use_finds_only_the_projects_in_scope(
-    session: AsyncSession,
-    demo_users: dict[str, User],
-    demo_teams: dict[str, Team],
-    synced_projects: dict[str, Project],
-) -> None:
-    analytics_project = Project(
-        team_id=demo_teams["Analytics"].id,
-        name="Payment Gateway",
-        created_by=demo_users["Karan"].id,
-    )
-    session.add(analytics_project)
-    await session.flush()
-
-    teams_found = {}
-    for person in ("Rohan", "Kavya", "Karan", "Meera"):
-        scope = await scope_of(session, demo_users[person])
-        found = await find_projects(session, scope, "payment gateway")
-        teams_found[person] = [project.team_name for project in found]
-
-    assert teams_found == {
-        "Rohan": [],
-        "Kavya": ["Payments"],
-        "Karan": ["Analytics"],
-        "Meera": ["Analytics", "Payments"],
-    }
 
 
 async def test_state_holds_what_is_declared_and_how_far_the_repository_is(
