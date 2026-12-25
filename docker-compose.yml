@@ -153,8 +153,39 @@ services:
       retries: 10
       start_period: 60s
 
+  # Ollama runs on Windows and answers only there. Containers reach it at host.docker.internal, but
+  # code in WSL2 does not, so this container passes its requests on (D-59).
+  ollama-proxy:
+    image: nginx:1.30.9-alpine-slim
+    configs:
+      - source: ollama_proxy
+        target: /etc/nginx/nginx.conf
+    ports:
+      # Docker opens the port on Windows too, where Ollama itself has 11434.
+      - "127.0.0.1:11435:11434"
+    mem_limit: 32m
+    healthcheck:
+      # Healthy means that Ollama is running on Windows.
+      test: ["CMD", "nc", "-z", "host.docker.internal", "11434"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
 volumes:
   postgres_data:
   neo4j_data:
   qdrant_data:
   kafka_data:
+
+configs:
+  ollama_proxy:
+    # nginx passes the bytes on as they come, so each piece of a reply arrives as soon as the
+    # language model has written it.
+    content: |
+      events {}
+      stream {
+        server {
+          listen 11434;
+          proxy_pass host.docker.internal:11434;
+        }
+      }
