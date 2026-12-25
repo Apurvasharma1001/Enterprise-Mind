@@ -21,7 +21,7 @@ EnterpriseMind is an Organizational Digital Twin built from GitHub. Users sit in
 
 - The repository lives in the WSL2 file system at `~/enterprisemind`, never under `/mnt/c`. Run all commands from a WSL2 shell unless a step says PowerShell.
 - Data services (PostgreSQL, Neo4j, Qdrant, Redis, Kafka) and the model service run in Docker Desktop. Use named volumes, not bind mounts to Windows paths.
-- Ollama runs as the native Windows app. From containers use `http://host.docker.internal:11434`; from WSL2 use the URL in `OLLAMA_BASE_URL` (set in `.env`). Never hard-code `localhost` for Ollama.
+- Ollama runs as the native Windows app. From containers use `http://host.docker.internal:11434`; from WSL2 use the URL in `OLLAMA_BASE_URL` (set in `.env`), where the container `ollama-proxy` passes connections on (D-59). Never hard-code `localhost` for Ollama.
 - Kafka has two listeners: `kafka:9092` for containers and `localhost:9094` for code running in WSL2. Read the bootstrap address from config.
 - The model service container requests the GPU with `deploy.resources.reservations.devices` (driver `nvidia`). PyTorch must be a CUDA 12.8+ build for the Blackwell GPU.
 - Fine-tuning code in `training/` runs in a WSL2 virtual environment with Docker Desktop and Ollama stopped. Never start training from a script that also starts services.
@@ -207,6 +207,7 @@ cd backend && uv run python -m app.workers.index_worker       run the index-work
 cd backend && uv run python -m scripts.request_sync --all     request a sync of every linked repository
 docker compose --profile tests up -d --wait neo4j-test        start the integration tests' own Neo4j (D-58)
 cd backend && uv run pytest
+cd backend && uv run pytest -m live          check the real language model; needs Ollama running on Windows
 cd backend && uv run ruff check . && uv run ruff format .
 cd backend && uv run mypy
 cd model_service && uv run pytest            test without the real models; lint and mypy as in backend/
@@ -223,6 +224,7 @@ cd backend && uv run python -m scripts.show_project_facts rohan.das@technova.tes
 cd backend && uv run python -m scripts.rebuild_graph        empty the knowledge graph and fill it from PostgreSQL
 cd backend && uv run python -m scripts.show_project_graph nisha.kapoor@technova.test "crop prediction"   print what surrounds a project and what it shares
 cd backend && uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_questions.jsonl   measure the search
+cd backend && uv run python -m scripts.ask_model "Say hello in five words."   send the language model one sentence
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```

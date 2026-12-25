@@ -414,6 +414,7 @@ One run on 2026-12-10 on this laptop, with a new database and no clones. Reposit
 
 | Symptom | What to do |
 |---|---|
+| `docker compose up -d --wait` says that `ollama-proxy` is unhealthy | Ollama is not running. Start it from the Windows Start menu, or go on without it: nothing in this demo asks the language model. |
 | `HTTP 000`, or `token_for` fails with `JSONDecodeError` | The API is not running or not ready. Check its pane; start it again. |
 | `token_for` fails with `KeyError: 'access_token'` | Sign-in failed. Run `uv run python -m scripts.set_demo_passwords`. |
 | Linking answers 502 | GitHub did not answer. Show the repositories linked before the talk instead. |

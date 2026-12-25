@@ -6,7 +6,7 @@ Requirements and design decisions are in [docs/SRS.md](docs/SRS.md).
 
 ## Setup on Windows
 
-The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. The data services and the model service run in Docker Desktop, and the model service uses the NVIDIA GPU. Ollama runs as the Windows app and is needed from build step 7.
+The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. The data services and the model service run in Docker Desktop, and the model service uses the NVIDIA GPU. The language model runs on the same GPU in Ollama, which is a Windows app.
 
 1. In PowerShell, install Ubuntu 24.04 and make it the default WSL distro:
 
@@ -22,6 +22,13 @@ The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. T
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
 
+4. In PowerShell, install Ollama. Then open a new PowerShell window and download the language model (2.5 GB). From then on, Ollama starts with Windows.
+
+   ```powershell
+   winget install --id Ollama.Ollama
+   ollama pull qwen3:4b-instruct-2507-q4_K_M
+   ```
+
 ## Run
 
 All commands run in a WSL2 shell from `~/enterprisemind`.
@@ -34,7 +41,7 @@ docker compose up -d
 docker compose ps
 ```
 
-The first start builds the image of the model service and downloads about 5 GB for it: PyTorch with its CUDA libraries and the two bge models. The image takes 13 GB of disk space, and later starts need no internet (SRS D-53). All six services should show `healthy`. Neo4j Browser is at http://localhost:7474 and the Qdrant dashboard at http://localhost:6333/dashboard.
+The first start builds the image of the model service and downloads about 5 GB for it: PyTorch with its CUDA libraries and the two bge models. The image takes 13 GB of disk space, and later starts need no internet (SRS D-53). All seven services should show `healthy`; `ollama-proxy` does so only while Ollama is running. Neo4j Browser is at http://localhost:7474 and the Qdrant dashboard at http://localhost:6333/dashboard.
 
 PostgreSQL and Neo4j store their passwords when their volumes are first created. Changing `.env` later does not change them; either change the password inside the database or remove the volumes with `docker compose down -v`, which deletes all stored data.
 
@@ -196,5 +203,14 @@ uv run pytest -m live
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
+
+The language model runs in Ollama on Windows, and Ollama answers only there. Code in WSL2 reaches it through the container `ollama-proxy`, at the address `OLLAMA_BASE_URL` in `.env`; `OLLAMA_MODEL` names the model (SRS D-59). This sends the model one sentence and prints the reply as it is written:
+
+```bash
+cd backend
+uv run python -m scripts.ask_model "Say hello in five words."
+```
+
+The model sees only this sentence, so it knows nothing about the projects. If the script says that the connection failed, Ollama or the container is not running: start Ollama from the Windows Start menu, and the container with `docker compose up -d`. `uv run pytest -m live` runs the three tests that ask the real model; `uv run pytest` leaves them out.
 
 The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running, and also `neo4j-test`, a small Neo4j of their own. Neo4j Community has a single database and the tests start with an empty graph, so in the main Neo4j they would delete the knowledge graph. `neo4j-test` keeps its data in memory, uses up to 0.8 GB, and stops with `docker compose --profile tests stop neo4j-test`. The tests rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.
