@@ -183,7 +183,7 @@ MATCH path = (:Project {name: "Crop Prediction"})-[:HAS_REPOSITORY]->()-[:USES_D
 RETURN path
 ```
 
-`evaluation/benchmark` holds two files of questions, each with the files and lines that answer it: 30 written for this purpose, and 106 that each ask what one function or class does. This measures how early the search finds an answer:
+`evaluation/benchmark` holds two files of questions for the search, each question with the files and lines that answer it: 30 written for this purpose, and 106 that each ask what one function or class does. This measures how early the search finds an answer:
 
 ```bash
 uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_questions.jsonl
@@ -211,6 +211,21 @@ cd backend
 uv run python -m scripts.ask_model "Say hello in five words."
 ```
 
-The model sees only this sentence, so it knows nothing about the projects. If the script says that the connection failed, Ollama or the container is not running: start Ollama from the Windows Start menu, and the container with `docker compose up -d`. `uv run pytest -m live` runs the three tests that ask the real model; `uv run pytest` leaves them out.
+The model sees only this sentence, so it knows nothing about the projects. If the script says that the connection failed, Ollama or the container is not running: start Ollama from the Windows Start menu, and the container with `docker compose up -d`. `uv run pytest -m live` runs the four tests that ask the real model; `uv run pytest` leaves them out.
+
+The Planner Agent uses the model to turn a question into a plan (SRS D-60). The model says which of nine topics the question is about and which project it names, and code finds that project among those the person may see. This prints the plan:
+
+```bash
+uv run python -m scripts.show_plan rohan.das@technova.test "Who works on the auth servce?"
+uv run python -m scripts.show_plan rohan.das@technova.test "Who works on the payment service?"
+```
+
+The first plan has the Auth Service in spite of the typing mistake. The second one finds no project, because the Payment Service belongs to another team than Rohan's; a project that does not exist gives the same line. The instructions for the model are in `app/llm/prompts/planner.txt`. `evaluation/benchmark` holds 60 questions with their right plans, and 105 more in `planner_tuning_questions.jsonl` that were used to improve the instructions. This counts how many of the 60 get a right plan:
+
+```bash
+uv run python -m scripts.measure_planner meera.krishnan@technova.test ../evaluation/benchmark/planner_questions.jsonl
+```
+
+It prints the share of right plans, the time that a plan takes, and the first mistake of each wrong one.
 
 The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running, and also `neo4j-test`, a small Neo4j of their own. Neo4j Community has a single database and the tests start with an empty graph, so in the main Neo4j they would delete the knowledge graph. `neo4j-test` keeps its data in memory, uses up to 0.8 GB, and stops with `docker compose --profile tests stop neo4j-test`. The tests rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

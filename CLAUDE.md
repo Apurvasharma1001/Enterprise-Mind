@@ -105,6 +105,7 @@ enterprisemind/
       retrieval/
         vector_search.py        Qdrant hybrid query (dense + BM25, RRF), then the reranker's second vote
         sql_templates.py        the queries for a project's facts, with one scope check for all
+        project_names.py        the projects that a name means, also with a typing mistake (D-60)
         project_facts.py        a project's state, people, technologies, datasets and files
         project_estimates.py    from the state: active or not, and the range of completion
         evidence.py             where on GitHub a fact can be checked
@@ -114,7 +115,7 @@ enterprisemind/
         evidence_pack.py
       agents/
         state.py                workflow state (TypedDict / dataclass)
-        planner.py
+        planner.py              a question's topics, its project and what to look for (D-60)
         structured_data.py
         research.py
         knowledge_graph.py
@@ -155,6 +156,9 @@ enterprisemind/
       rebuild_graph.py
       show_project_graph.py
       measure_search.py
+      ask_model.py
+      show_plan.py
+      measure_planner.py
   data/
     seed/
       hierarchy.toml            demo organization for seed_hierarchy
@@ -172,7 +176,7 @@ enterprisemind/
     export_gguf.py
     Modelfile
   evaluation/
-    benchmark/                  questions.jsonl with gold answers; search_*.jsonl with the files and lines that answer each question (D-56)
+    benchmark/                  questions.jsonl with gold answers; search_*.jsonl with the files and lines that answer each question (D-56); planner_*.jsonl with the right plans for each question (D-60)
     run_benchmark.py
     run_leakage_tests.py
     run_ablation.py
@@ -225,6 +229,8 @@ cd backend && uv run python -m scripts.rebuild_graph        empty the knowledge 
 cd backend && uv run python -m scripts.show_project_graph nisha.kapoor@technova.test "crop prediction"   print what surrounds a project and what it shares
 cd backend && uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_questions.jsonl   measure the search
 cd backend && uv run python -m scripts.ask_model "Say hello in five words."   send the language model one sentence
+cd backend && uv run python -m scripts.show_plan rohan.das@technova.test "Who works on the auth service?"   print how a question is planned
+cd backend && uv run python -m scripts.measure_planner meera.krishnan@technova.test ../evaluation/benchmark/planner_questions.jsonl   measure the Planner
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```
