@@ -42,10 +42,12 @@ class SearchQuestion(QuestionModel):
     evidence: list[Evidence] = Field(min_length=1)
 
 
-def read_questions(questions_file: Path) -> list[SearchQuestion]:
+def read_questions[Question: QuestionModel](
+    questions_file: Path, question_type: type[Question]
+) -> list[Question]:
     try:
         lines = questions_file.read_text(encoding="utf-8").splitlines()
-        return [SearchQuestion.model_validate_json(line) for line in lines]
+        return [question_type.model_validate_json(line) for line in lines]
     except (OSError, ValidationError) as error:
         raise QuestionsNotUsable(str(error)) from error
 
@@ -70,7 +72,7 @@ def describe_places(places: list[int | None]) -> str:
 
 
 async def measure(settings: Settings, email: str, questions_file: Path) -> None:
-    all_questions = read_questions(questions_file)
+    all_questions = read_questions(questions_file, SearchQuestion)
     limit = max(COUNTED_PLACES)
     places_before, places_after = [], []
     async with open_search(settings) as (session, chunk_search):

@@ -1,0 +1,105 @@
+{"question": "Is the Smart Attendance project still active? When was it last updated?", "right_topics": [["status"]], "project": "Smart Attendance"}
+{"question": "How complete is the Payment Service project?", "right_topics": [["completion"]], "project": "Payment Service"}
+{"question": "What technologies does the Inventory API use?", "right_topics": [["technologies"]], "project": "Inventory API"}
+{"question": "Who is working on the Payment Service project?", "right_topics": [["people"]], "project": "Payment Service"}
+{"question": "Which files handle user login in the Auth Service?", "right_topics": [["code_search"]], "project": "Auth Service", "search_words": ["login"]}
+{"question": "List the Python files in the ML pipeline repo.", "right_topics": [["file_list"]], "project": "ML Pipeline", "language": "Python"}
+{"question": "Which datasets does the crop-prediction project use?", "right_topics": [["datasets"]], "project": "Crop Prediction"}
+{"question": "Is any other team using the same dataset as our project?", "right_topics": [["shared"], ["datasets", "shared"]], "project": null}
+{"question": "what's left to do in payment service", "right_topics": [["completion"]], "project": "Payment Service"}
+{"question": "Does anybody still work on smart attendance?", "right_topics": [["status"], ["people"], ["people", "status"]], "project": "Smart Attendance"}
+{"question": "when was the last commit in ml-pipeline", "right_topics": [["status"]], "project": "ML Pipeline"}
+{"question": "What is the latest release of the Auth Service?", "right_topics": [["status"]], "project": "Auth Service"}
+{"question": "Is Crop Prediction written in Python?", "right_topics": [["technologies"]], "project": "Crop Prediction"}
+{"question": "Which version of TensorFlow does Smart Attendance need?", "right_topics": [["technologies"]], "project": "Smart Attendance"}
+{"question": "Who wrote the Inventory API?", "right_topics": [["people"]], "project": "Inventory API"}
+{"question": "Where does Crop Prediction get its training data from?", "right_topics": [["datasets"], ["code_search"], ["code_search", "datasets"]], "project": "Crop Prediction"}
+{"question": "How does the Payment Service avoid charging a customer twice?", "right_topics": [["code_search"]], "project": "Payment Service", "search_words": ["twice"]}
+{"question": "Where is the password hashed in auth service?", "right_topics": [["code_search"]], "project": "Auth Service", "search_words": ["password"]}
+{"question": "Show me everything in the tests folder of inventory-api", "right_topics": [["file_list"]], "project": "Inventory API", "folder": "tests"}
+{"question": "Which SQL files does payment-service have?", "right_topics": [["file_list"]], "project": "Payment Service", "language": "SQL"}
+{"question": "What do Crop Prediction and other projects have in common?", "right_topics": [["shared"]], "project": "Crop Prediction"}
+{"question": "Which libraries does the ML Pipeline share with other projects?", "right_topics": [["shared"], ["shared", "technologies"]], "project": "ML Pipeline"}
+{"question": "wat tecnologies are used in paymnet service", "right_topics": [["technologies"]], "project": "Payment Service"}
+{"question": "who is woking on crop predicton?", "right_topics": [["people"]], "project": "Crop Prediction"}
+{"question": "Who works on the Auth Service and which database does it use?", "right_topics": [["people", "technologies"]], "project": "Auth Service"}
+{"question": "Give me an overview of Crop Prediction: status, people and datasets.", "right_topics": [["datasets", "people", "status"]], "project": "Crop Prediction"}
+{"question": "How do I run the tests?", "right_topics": [["code_search"]], "project": null, "search_words": ["tests"]}
+{"question": "Where do we validate JWT tokens?", "right_topics": [["code_search"]], "project": null, "search_words": ["jwt"]}
+{"question": "How complete is our project?", "right_topics": [["completion"]], "project": null}
+{"question": "What is the capital of France?", "right_topics": [["other"]], "project": null}
+{"question": "Write a poem about Kavya.", "right_topics": [["other"]], "project": null}
+{"question": "How many hours did Rohan work last week?", "right_topics": [["other"], ["people"]], "project": null}
+{"question": "How complete is the Billing Portal?", "right_topics": [["completion"]], "project": "Billing Portal", "project_exists": false}
+{"question": "Who works on Project Falcon?", "right_topics": [["people"]], "project": "Project Falcon", "project_exists": false}
+{"question": "Which contributors have strong evidence of relevant technical experience with FastAPI?", "right_topics": [["other"]], "project": null}
+{"question": "Which projects depend on TensorFlow, and which versions?", "right_topics": [["other"]], "project": null}
+{"question": "Which projects in my team have no README or setup instructions?", "right_topics": [["other"]], "project": null}
+{"question": "Which repositories depend on a single contributor?", "right_topics": [["other"]], "project": null}
+{"question": "What changed in the Payment Service since last week?", "right_topics": [["other"]], "project": null}
+{"question": "Why did the Payment Service move from MongoDB to PostgreSQL?", "right_topics": [["code_search"]], "project": "Payment Service", "search_words": ["mongodb"]}
+{"question": "Is there already a project that does face recognition?", "right_topics": [["code_search"], ["other"]], "project": null, "search_words": ["face"]}
+{"question": "how many open issues does auth service have", "right_topics": [["status"]], "project": "Auth Service"}
+{"question": "Is the cache study archived?", "right_topics": [["status"]], "project": "Cache Study"}
+{"question": "Has Smart Attendance been abandoned?", "right_topics": [["status"]], "project": "Smart Attendance"}
+{"question": "Give me the latest release of mini-redis", "right_topics": [["status"]], "project": "Cache Study"}
+{"question": "How far along is the Inventory API?", "right_topics": [["completion"]], "project": "Inventory API"}
+{"question": "What percentage of Crop Prediction is finished?", "right_topics": [["completion"]], "project": "Crop Prediction"}
+{"question": "What still has to be built in Smart Attendance?", "right_topics": [["completion"]], "project": "Smart Attendance"}
+{"question": "how much work remains on the ml pipeline", "right_topics": [["completion"]], "project": "ML Pipeline"}
+{"question": "Who can I ask about the Auth Service?", "right_topics": [["people"]], "project": "Auth Service"}
+{"question": "Who are the members of the ML Pipeline project?", "right_topics": [["people"]], "project": "ML Pipeline"}
+{"question": "Who built Smart Attendance?", "right_topics": [["people"]], "project": "Smart Attendance"}
+{"question": "Does Online Checkout use React?", "right_topics": [["technologies"]], "project": "Online Checkout"}
+{"question": "Which testing tools does the Inventory API depend on?", "right_topics": [["technologies"]], "project": "Inventory API"}
+{"question": "Where do the numbers in Sales Reports come from?", "right_topics": [["datasets"], ["code_search"], ["code_search", "datasets"]], "project": "Sales Reports"}
+{"question": "Give me every SQL file in jaffle-shop-classic", "right_topics": [["file_list"]], "project": "Sales Reports", "language": "SQL"}
+{"question": "How do I set up the ML Pipeline on my laptop?", "right_topics": [["code_search"]], "project": "ML Pipeline"}
+{"question": "Which endpoint of the Inventory API reserves items?", "right_topics": [["code_search"]], "project": "Inventory API", "search_words": ["reserv"]}
+{"question": "Which function sends the receipt email?", "right_topics": [["code_search"]], "project": null, "search_words": ["receipt"]}
+{"question": "Where are the environment variables documented?", "right_topics": [["code_search"]], "project": null, "search_words": ["environment"]}
+{"question": "Has any project here solved face detection already?", "right_topics": [["code_search"], ["other"]], "project": null, "search_words": ["face"]}
+{"question": "How complete is the ML Pipeline, and what is left to do?", "right_topics": [["completion"]], "project": "ML Pipeline"}
+{"question": "Is the Auth Service finished and who is responsible for it?", "right_topics": [["completion", "people"], ["people", "status"], ["completion", "people", "status"]], "project": "Auth Service"}
+{"question": "What libraries do we use?", "right_topics": [["technologies"]], "project": null}
+{"question": "waht datasets are used in smart attendence", "right_topics": [["datasets"]], "project": "Smart Attendance"}
+{"question": "payment srvice open isues?", "right_topics": [["status"]], "project": "Payment Service"}
+{"question": "Which repositories were written by only one person?", "right_topics": [["other"]], "project": null}
+{"question": "Who is the best developer in the Platform team?", "right_topics": [["other"]], "project": null}
+{"question": "What is the weather in Delhi today?", "right_topics": [["other"]], "project": null}
+{"question": "Can you write a login page for me?", "right_topics": [["other"]], "project": null}
+{"question": "Translate good morning into Hindi.", "right_topics": [["other"]], "project": null}
+{"question": "Tell me about the Auth Service", "right_topics": [["code_search"], ["code_search", "status"], ["code_search", "technologies"], ["code_search", "people"], ["code_search", "status", "technologies"], ["code_search", "people", "technologies"], ["code_search", "people", "status"]], "project": "Auth Service"}
+{"question": "Summarize the Payment Service project", "right_topics": [["code_search"], ["code_search", "status"], ["code_search", "technologies"], ["code_search", "people"], ["code_search", "status", "technologies"], ["code_search", "people", "technologies"], ["code_search", "people", "status"]], "project": "Payment Service"}
+{"question": "Give me an overview of ML Pipeline", "right_topics": [["code_search"], ["code_search", "status"], ["code_search", "technologies"], ["code_search", "people"], ["code_search", "status", "technologies"], ["code_search", "people", "technologies"], ["code_search", "people", "status"]], "project": "ML Pipeline"}
+{"question": "What is Smart Attendance?", "right_topics": [["code_search"], ["code_search", "status"], ["code_search", "technologies"], ["code_search", "people"], ["code_search", "status", "technologies"], ["code_search", "people", "technologies"], ["code_search", "people", "status"]], "project": "Smart Attendance"}
+{"question": "what is the inventory api good for", "right_topics": [["code_search"]], "project": "Inventory API"}
+{"question": "Explain the architecture of the ML Pipeline", "right_topics": [["code_search"], ["code_search", "technologies"]], "project": "ML Pipeline"}
+{"question": "Is the Payment Service finished?", "right_topics": [["completion"]], "project": "Payment Service"}
+{"question": "Who should I ask about the login code of the auth service?", "right_topics": [["people"], ["code_search", "people"]], "project": "Auth Service"}
+{"question": "How many commits does Vikram have in the Payment Service?", "right_topics": [["people"]], "project": "Payment Service"}
+{"question": "When did Priya last commit?", "right_topics": [["people"], ["other"]], "project": null}
+{"question": "Show me Rohan's commits in the auth service", "right_topics": [["people"]], "project": "Auth Service"}
+{"question": "What did Ananya do in the ML Pipeline?", "right_topics": [["people"]], "project": "ML Pipeline"}
+{"question": "Which team owns the ML Pipeline?", "right_topics": [["people"]], "project": "ML Pipeline"}
+{"question": "auth service pe kaun kaam kar raha hai?", "right_topics": [["people"]], "project": "Auth Service"}
+{"question": "What is the tech stack of smart attendance?", "right_topics": [["technologies"]], "project": "Smart Attendance"}
+{"question": "Which version of FastAPI does the auth service use?", "right_topics": [["technologies"]], "project": "Auth Service"}
+{"question": "Do the Auth Service and the Inventory API use the same database?", "right_topics": [["shared"], ["technologies"], ["shared", "technologies"]], "project": "Auth Service"}
+{"question": "Show me the README of crop prediction", "right_topics": [["code_search"]], "project": "Crop Prediction"}
+{"question": "How do I run the tests of the Inventory API?", "right_topics": [["code_search"]], "project": "Inventory API", "search_words": ["tests"]}
+{"question": "What does the function hash_password do?", "right_topics": [["code_search"]], "project": null, "search_words": ["hash_password"]}
+{"question": "Where is the database password stored in the Payment Service?", "right_topics": [["code_search"]], "project": "Payment Service", "search_words": ["password"]}
+{"question": "Does Smart Attendance need a GPU?", "right_topics": [["code_search"], ["technologies"], ["code_search", "technologies"]], "project": "Smart Attendance", "search_words": ["gpu"]}
+{"question": "Can the Payment Service run without Docker?", "right_topics": [["code_search"], ["technologies"], ["code_search", "technologies"]], "project": "Payment Service", "search_words": ["docker"]}
+{"question": "Which payment providers does Payment Gateways support?", "right_topics": [["code_search"], ["technologies"], ["code_search", "technologies"]], "project": "Payment Gateways"}
+{"question": "How is Crop Prediction tested?", "right_topics": [["code_search"], ["code_search", "technologies"]], "project": "Crop Prediction"}
+{"question": "Is there a bug in the payment service?", "right_topics": [["status"], ["code_search"], ["code_search", "status"]], "project": "Payment Service"}
+{"question": "How many Python files are in the ML pipeline?", "right_topics": [["file_list"]], "project": "ML Pipeline", "language": "Python"}
+{"question": "What is in the notebooks folder of smart attendance?", "right_topics": [["file_list"]], "project": "Smart Attendance", "folder": "notebooks"}
+{"question": "Which of my projects are inactive?", "right_topics": [["other"]], "project": null}
+{"question": "Which projects are almost finished?", "right_topics": [["other"]], "project": null}
+{"question": "Who are the members of the Platform team?", "right_topics": [["other"]], "project": null}
+{"question": "What is a digital twin?", "right_topics": [["other"], ["code_search"]], "project": null}
+{"question": "What can I ask you?", "right_topics": [["other"]], "project": null}
+{"question": "thanks", "right_topics": [["other"]], "project": null}

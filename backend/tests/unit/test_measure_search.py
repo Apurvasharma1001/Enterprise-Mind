@@ -88,7 +88,7 @@ def test_wrong_line_makes_the_question_file_unusable(
     questions_file.write_text(f"{LOGIN_QUESTION.model_dump_json()}\n{line}\n")
 
     with pytest.raises(QuestionsNotUsable, match=reported):
-        read_questions(questions_file)
+        read_questions(questions_file, SearchQuestion)
 
 
 @pytest.mark.parametrize("questions_file", QUESTION_FILES, ids=lambda path: path.stem)
@@ -102,12 +102,13 @@ def test_benchmark_questions_are_about_repositories_of_the_demo_projects(
         for url in project.repositories
     }
 
-    assert {question.repository for question in read_questions(questions_file)} <= linked
+    questions = read_questions(questions_file, SearchQuestion)
+    assert {question.repository for question in questions} <= linked
 
 
 @pytest.mark.parametrize("questions_file", QUESTION_FILES, ids=lambda path: path.stem)
 def test_answers_of_benchmark_questions_stand_in_the_demo_stories(questions_file: Path) -> None:
-    for question in read_questions(questions_file):
+    for question in read_questions(questions_file, SearchQuestion):
         owner, name = question.repository.split("/")
         if owner == DEMO_ORGANIZATION:
             for evidence in question.evidence:

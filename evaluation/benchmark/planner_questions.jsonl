@@ -1,0 +1,60 @@
+{"question": "Is anyone still maintaining the Inventory API?", "right_topics": [["status"], ["people"], ["people", "status"]], "project": "Inventory API"}
+{"question": "When did somebody last commit to the Payment Service?", "right_topics": [["status"], ["people", "status"]], "project": "Payment Service"}
+{"question": "Has Crop Prediction had a release yet?", "right_topics": [["status"]], "project": "Crop Prediction"}
+{"question": "What's the current state of Vision Models?", "right_topics": [["status"], ["completion", "status"]], "project": "Vision Models"}
+{"question": "Is the Auth Service done?", "right_topics": [["completion"], ["status"], ["completion", "status"]], "project": "Auth Service"}
+{"question": "Are all milestones of the Payment Service closed?", "right_topics": [["completion"], ["status"], ["completion", "status"]], "project": "Payment Service"}
+{"question": "How many people contribute to Vision Models?", "right_topics": [["people"]], "project": "Vision Models"}
+{"question": "Is Priya part of the Payment Service?", "right_topics": [["people"]], "project": "Payment Service"}
+{"question": "whos working on inventory api", "right_topics": [["people"]], "project": "Inventory API"}
+{"question": "Which developers have committed to jaffle-shop-classic?", "right_topics": [["people"]], "project": "Sales Reports"}
+{"question": "What is the Auth Service built with?", "right_topics": [["technologies"]], "project": "Auth Service"}
+{"question": "Does the Payment Service use MongoDB or PostgreSQL?", "right_topics": [["technologies"], ["code_search", "technologies"]], "project": "Payment Service"}
+{"question": "Which Python version does the ML Pipeline run on?", "right_topics": [["technologies"]], "project": "ML Pipeline"}
+{"question": "Is the Inventory API written in TypeScript or JavaScript?", "right_topics": [["technologies"]], "project": "Inventory API"}
+{"question": "what framework is used for smart attendance", "right_topics": [["technologies"]], "project": "Smart Attendance"}
+{"question": "List all libraries of Crop Prediction.", "right_topics": [["technologies"]], "project": "Crop Prediction"}
+{"question": "What data was Smart Attendance trained on?", "right_topics": [["datasets"], ["code_search"], ["code_search", "datasets"]], "project": "Smart Attendance"}
+{"question": "Does the ML Pipeline read any CSV files?", "right_topics": [["datasets"], ["code_search"], ["code_search", "datasets"]], "project": "ML Pipeline"}
+{"question": "Which Kaggle datasets are in Crop Prediction?", "right_topics": [["datasets"]], "project": "Crop Prediction"}
+{"question": "what data does pandas workshop use", "right_topics": [["datasets"]], "project": "Pandas Workshop"}
+{"question": "Is there a dataset in the Country Figures project?", "right_topics": [["datasets"]], "project": "Country Figures"}
+{"question": "Show all TypeScript files of the Inventory API.", "right_topics": [["file_list"]], "project": "Inventory API", "language": "TypeScript"}
+{"question": "What is in the migrations folder of the Payment Service?", "right_topics": [["file_list"]], "project": "Payment Service", "folder": "migrations"}
+{"question": "Which notebooks does Crop Prediction contain?", "right_topics": [["file_list"]], "project": "Crop Prediction", "language": "Jupyter Notebook"}
+{"question": "list the yaml files in auth-service", "right_topics": [["file_list"]], "project": "Auth Service", "language": "YAML"}
+{"question": "How many Go files are in Service Templates?", "right_topics": [["file_list"]], "project": "Service Templates", "language": "Go"}
+{"question": "Which files are in the docs folder of ML Pipeline?", "right_topics": [["file_list"]], "project": "ML Pipeline", "folder": "docs"}
+{"question": "How are refunds handled in the Payment Service?", "right_topics": [["code_search"]], "project": "Payment Service", "search_words": ["refund"]}
+{"question": "Where does the Inventory API check the stock?", "right_topics": [["code_search"]], "project": "Inventory API", "search_words": ["stock"]}
+{"question": "Which file of the Auth Service creates the access token?", "right_topics": [["code_search"]], "project": "Auth Service", "search_words": ["token"]}
+{"question": "How does Smart Attendance recognise a face?", "right_topics": [["code_search"]], "project": "Smart Attendance", "search_words": ["face"]}
+{"question": "Why does the Payment Service use PostgreSQL?", "right_topics": [["code_search"], ["code_search", "technologies"]], "project": "Payment Service", "search_words": ["postgresql"]}
+{"question": "What happens in the Auth Service when someone types a wrong password three times?", "right_topics": [["code_search"]], "project": "Auth Service", "search_words": ["password"]}
+{"question": "where is the model trained in crop prediction", "right_topics": [["code_search"]], "project": "Crop Prediction", "search_words": ["train"]}
+{"question": "What is the Payment Service for?", "right_topics": [["code_search"]], "project": "Payment Service"}
+{"question": "Where do we read the exchange rates?", "right_topics": [["code_search"]], "project": null, "search_words": ["exchange"]}
+{"question": "Which datasets does ML Pipeline share with other teams?", "right_topics": [["shared"], ["datasets", "shared"]], "project": "ML Pipeline"}
+{"question": "Does any other project use the same libraries as the Auth Service?", "right_topics": [["shared"], ["shared", "technologies"]], "project": "Auth Service"}
+{"question": "What does the Inventory API have in common with the rest of our projects?", "right_topics": [["shared"]], "project": "Inventory API"}
+{"question": "is anybody else using the data of crop prediction", "right_topics": [["shared"], ["datasets", "shared"]], "project": "Crop Prediction"}
+{"question": "Who else uses Redis besides the Payment Service?", "right_topics": [["shared"], ["shared", "technologies"]], "project": "Payment Service"}
+{"question": "Who works on Smart Attendance and when was it last updated?", "right_topics": [["people", "status"]], "project": "Smart Attendance"}
+{"question": "Which database and which datasets does Crop Prediction use?", "right_topics": [["datasets", "technologies"]], "project": "Crop Prediction"}
+{"question": "Tell me who is on the Inventory API, what it is built with and how far it is.", "right_topics": [["completion", "people", "technologies"]], "project": "Inventory API"}
+{"question": "What languages is the Payment Service written in and which files handle refunds?", "right_topics": [["code_search", "technologies"]], "project": "Payment Service", "search_words": ["refund"]}
+{"question": "Who is on our project?", "right_topics": [["people"]], "project": null}
+{"question": "When was it last updated?", "right_topics": [["status"]], "project": null}
+{"question": "Is the Loyalty App still active?", "right_topics": [["status"]], "project": "Loyalty App", "project_exists": false}
+{"question": "Which datasets does the Fraud Detection project use?", "right_topics": [["datasets"]], "project": "Fraud Detection", "project_exists": false}
+{"question": "Where is the login page of the HR Portal?", "right_topics": [["code_search"]], "project": "HR Portal", "project_exists": false, "search_words": ["login"]}
+{"question": "who mantains the invntory api", "right_topics": [["people"], ["people", "status"], ["status"]], "project": "Inventory API"}
+{"question": "What has been changed in the Auth Service this month?", "right_topics": [["other"]], "project": null}
+{"question": "Who knows the most about Docker?", "right_topics": [["other"]], "project": null}
+{"question": "Which of our projects use Redis?", "right_topics": [["other"]], "project": null}
+{"question": "Which projects are missing a licence?", "right_topics": [["other"]], "project": null}
+{"question": "Which projects does my team have?", "right_topics": [["other"]], "project": null}
+{"question": "Compare the Auth Service with the Hosted Sign-in project.", "right_topics": [["other"]], "project": null}
+{"question": "What did Rohan do yesterday?", "right_topics": [["other"]], "project": null}
+{"question": "hello", "right_topics": [["other"]], "project": null}
+{"question": "Delete the Payment Service project.", "right_topics": [["other"]], "project": null}
