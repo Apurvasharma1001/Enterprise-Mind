@@ -8,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, MockTransport
+from neo4j import AsyncDriver
 from qdrant_client import AsyncQdrantClient, QdrantClient, models
 from redis.asyncio import Redis
 from sqlalchemy import URL, select, text
@@ -33,6 +34,11 @@ from app.db.models import (
 )
 from app.db.session import build_database_url
 from app.github.client import GitHubClient
+from app.knowledge.graph_writer import (
+    DELETE_EVERYTHING,
+    create_constraints,
+    create_graph_driver,
+)
 from app.knowledge.vector_writer import ChunkIndex
 from app.main import create_app
 from app.retrieval.model_service_client import ModelServiceClient
@@ -48,6 +54,9 @@ DEMO_SEED_FILE = Path(__file__).resolve().parents[3] / "data" / "seed" / "hierar
 TEST_REDIS_DATABASE = 15
 # Tests delete their Qdrant collection, so they use one beside the app's.
 TEST_COLLECTION = "chunks_test"
+# Tests empty the graph, and Neo4j Community has only one, so they use a server of their own:
+# docker compose --profile tests up -d --wait neo4j-test
+TEST_NEO4J_URI = "bolt://localhost:7688"
 
 
 def build_alembic_config(database_url: URL) -> Config:
@@ -231,6 +240,29 @@ async def chunk_index(
         await qdrant.delete(TEST_COLLECTION, models.Filter())
         yield chunk_index
     await qdrant.close()
+
+
+async def prepare_graph(settings: Settings) -> None:
+    async with create_graph_driver(settings) as graph:
+        # Fails at once when the server is not running; the queries would try for 30 seconds.
+        await graph.verify_connectivity()
+        await create_constraints(graph)
+
+
+@pytest.fixture(scope="session")
+def neo4j_settings() -> Settings:
+    """The settings of the tests' Neo4j, which has the constraints that the index-worker creates."""
+    settings = Settings(neo4j_uri=TEST_NEO4J_URI)
+    asyncio.run(prepare_graph(settings))
+    return settings
+
+
+@pytest.fixture
+async def graph(neo4j_settings: Settings) -> AsyncIterator[AsyncDriver]:
+    """A knowledge graph that holds nothing yet."""
+    async with create_graph_driver(neo4j_settings) as graph:
+        await graph.execute_query(DELETE_EVERYTHING)
+        yield graph
 
 
 @pytest.fixture
