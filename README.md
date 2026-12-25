@@ -68,6 +68,7 @@ Run the backend and its checks:
 cd backend
 uv sync
 uv run uvicorn app.main:app --reload
+docker compose --profile tests up -d --wait neo4j-test    # the tests' own small Neo4j
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
@@ -113,7 +114,7 @@ cd backend
 uv run python -m app.workers.index_worker
 ```
 
-For each analysed job it cuts the files of the job's commit into chunks and compares them with the chunks in the Qdrant collection `chunks`. It gets vectors from the model service for the new ones only, stores them, and deletes the chunks that the files no longer give (SRS D-54, D-55). Its log says how many chunks each job added and deleted; a sync without new commits adds none. To look at the stored chunks, open the collection `chunks` at http://localhost:6333/dashboard. Then it records the job's commit and the time as the repository's last sync, shows the repository as `indexed` and sends `knowledge.updated` (SRS D-44). `GET /api/projects/{id}/repositories` shows these as `last_synced_sha`, `last_synced_at` and `sync_status`. With all three workers running, a linked repository goes from `queued` through `syncing` to `indexed`, or to `failed` if its sync fails. While a newer sync of the same repository waits or runs, an older job leaves the status to it. If Qdrant or the model service does not answer, a job fails after three attempts, and the next sync of the repository goes on where that one stopped.
+For each analysed job it cuts the files of the job's commit into chunks and compares them with the chunks in the Qdrant collection `chunks`. It gets vectors from the model service for the new ones only, stores them, and deletes the chunks that the files no longer give (SRS D-54, D-55). Its log says how many chunks each job added and deleted; a sync without new commits adds none. To look at the stored chunks, open the collection `chunks` at http://localhost:6333/dashboard. Then it copies what the sync found into the knowledge graph (SRS D-58), records the job's commit and the time as the repository's last sync, shows the repository as `indexed` and sends `knowledge.updated` (SRS D-44). `GET /api/projects/{id}/repositories` shows these as `last_synced_sha`, `last_synced_at` and `sync_status`. With all three workers running, a linked repository goes from `queued` through `syncing` to `indexed`, or to `failed` if its sync fails. While a newer sync of the same repository waits or runs, an older job leaves the status to it. If Qdrant, the model service or Neo4j does not answer, a job fails after three attempts, and the next sync of the repository goes on where that one stopped.
 
 Pages follow the sync status live through `GET /api/events/sync`, a stream of server-sent events (SRS D-45). It starts with a `repositories` event that lists every repository in your scope, then sends a `repository` event each time one of them changes, and ends after 15 minutes, when the client opens it again with a fresh access token. To watch it, copy an `access_token` from `POST /api/auth/login` on the docs page, run `read -rs TOKEN` in a WSL2 shell, paste the token and press Enter, then:
 
@@ -154,6 +155,27 @@ uv run python -m scripts.show_project_facts karan.malhotra@technova.test "paymen
 
 It names the project's status, how complete it is, its people, technologies, datasets and files, with links to the files on GitHub that show them. Completion is an estimate: the range from the lowest to the highest of the signals listed below it. `--language` and `--folder` list the matching files instead of counting all of them. The last command finds nothing, because the Payment Service belongs to another team than Karan's; a project that does not exist gets the same reply.
 
+The knowledge graph in Neo4j shows how people, teams, projects, repositories, files, technologies and datasets are connected (SRS D-58). It is a copy of what PostgreSQL holds. The index-worker updates it after each sync, and the API right after each edit of a department, team, person, project or link. This fills it for the first time, or builds it again, in a few seconds and without asking GitHub:
+
+```bash
+uv run python -m scripts.rebuild_graph
+```
+
+It prints how many nodes and relationships of each kind the graph then holds. Two fixed queries read what surrounds a project, and which technologies and datasets other projects use too:
+
+```bash
+uv run python -m scripts.show_project_graph nisha.kapoor@technova.test "crop prediction"
+uv run python -m scripts.show_project_graph karan.malhotra@technova.test "crop prediction"
+```
+
+Nisha Kapoor heads the Data Science department, so the first shared item is the Kaggle dataset that ML Pipeline of the Machine Learning team uses too. Karan Malhotra belongs to the Analytics team and sees only what that team's own projects share. To see the graph drawn, open Neo4j Browser at http://localhost:7474, sign in as `neo4j` with `NEO4J_PASSWORD` from `.env`, and run this query. Neo4j Browser knows no access scope, so it is only for the developer:
+
+```cypher
+MATCH path = (:Project {name: "Crop Prediction"})-[:HAS_REPOSITORY]->()-[:USES_DATASET]->()
+    <-[:USES_DATASET]-()<-[:HAS_REPOSITORY]-(:Project)
+RETURN path
+```
+
 `evaluation/benchmark` holds two files of questions, each with the files and lines that answer it: 30 written for this purpose, and 106 that each ask what one function or class does. This measures how early the search finds an answer:
 
 ```bash
@@ -175,4 +197,4 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running. They rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.
+The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running, and also `neo4j-test`, a small Neo4j of their own. Neo4j Community has a single database and the tests start with an empty graph, so in the main Neo4j they would delete the knowledge graph. `neo4j-test` keeps its data in memory, uses up to 0.8 GB, and stops with `docker compose --profile tests stop neo4j-test`. The tests rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

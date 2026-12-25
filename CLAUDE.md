@@ -99,7 +99,8 @@ enterprisemind/
       knowledge/                Knowledge Maintenance Agent
         postgres_writer.py
         contributor_links.py    contributors linked to users by commit email, then GitHub login
-        graph_writer.py
+        graph_mapping.py        which rows of PostgreSQL become which nodes and relationships (D-58)
+        graph_writer.py         copies them into Neo4j after each sync and each edit
         vector_writer.py        chunks and their vectors in Qdrant; embeds only the new ones
       retrieval/
         vector_search.py        Qdrant hybrid query (dense + BM25, RRF), then the reranker's second vote
@@ -107,7 +108,8 @@ enterprisemind/
         project_facts.py        a project's state, people, technologies, datasets and files
         project_estimates.py    from the state: active or not, and the range of completion
         evidence.py             where on GitHub a fact can be checked
-        cypher_templates.py
+        cypher_templates.py     the queries around a project, only through what the user may see
+        project_graph.py        what surrounds a project, and what it shares with other projects
         model_service_client.py  vectors for texts, and the reranker's scores for passages
         evidence_pack.py
       agents/
@@ -132,7 +134,7 @@ enterprisemind/
         consumer.py             the loop every worker runs: retries, dead-letter topics
         sync_worker.py          clone or fetch, GitHub's lists, the snapshot event
         analysis_worker.py      check out the job's commit, run the analyzers, store the facts
-        index_worker.py         finish the job: record the synced commit, knowledge.updated
+        index_worker.py         update the search index and the graph, record the synced commit, knowledge.updated
     tests/
       unit/
       integration/
@@ -150,6 +152,8 @@ enterprisemind/
       seed_demo_projects.py
       search_as_user.py
       show_project_facts.py
+      rebuild_graph.py
+      show_project_graph.py
       measure_search.py
   data/
     seed/
@@ -201,6 +205,7 @@ cd backend && uv run python -m app.workers.sync_worker        run the sync-worke
 cd backend && uv run python -m app.workers.analysis_worker    run the analysis-worker
 cd backend && uv run python -m app.workers.index_worker       run the index-worker; needs the model service
 cd backend && uv run python -m scripts.request_sync --all     request a sync of every linked repository
+docker compose --profile tests up -d --wait neo4j-test        start the integration tests' own Neo4j (D-58)
 cd backend && uv run pytest
 cd backend && uv run ruff check . && uv run ruff format .
 cd backend && uv run mypy
@@ -215,6 +220,8 @@ cd backend && uv run python -m scripts.publish_demo_repos ../data/demo_repos/pay
 cd backend && uv run python -m scripts.seed_demo_projects ../data/seed/projects.toml   add the demo projects and link their repositories
 cd backend && uv run python -m scripts.search_as_user rohan.das@technova.test "How does login work?"   search as a demo person
 cd backend && uv run python -m scripts.show_project_facts rohan.das@technova.test "auth service"   print a project's facts as a demo person sees them
+cd backend && uv run python -m scripts.rebuild_graph        empty the knowledge graph and fill it from PostgreSQL
+cd backend && uv run python -m scripts.show_project_graph nisha.kapoor@technova.test "crop prediction"   print what surrounds a project and what it shares
 cd backend && uv run python -m scripts.measure_search meera.krishnan@technova.test ../evaluation/benchmark/search_questions.jsonl   measure the search
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
