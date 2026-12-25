@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.api.dependencies import DatabaseSession
+from app.api.dependencies import DatabaseSession, EditSession
 from app.api.field_types import Description, Name, Percentage
 from app.api.users import UserResponse
 from app.auth.dependencies import CurrentScope
@@ -60,7 +60,7 @@ async def read_projects(session: DatabaseSession, scope: CurrentScope) -> list[P
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
 async def create_project(
-    project_create: ProjectCreate, session: DatabaseSession, scope: CurrentScope
+    project_create: ProjectCreate, session: EditSession, scope: CurrentScope
 ) -> ProjectResponse:
     project = await project_edits.create_project(session, scope, **project_create.model_dump())
     await session.commit()
@@ -77,7 +77,7 @@ async def read_project(
 
 @router.patch("/projects/{project_id}")
 async def update_project(
-    project_id: int, project_update: ProjectUpdate, session: DatabaseSession, scope: CurrentScope
+    project_id: int, project_update: ProjectUpdate, session: EditSession, scope: CurrentScope
 ) -> ProjectResponse:
     changes = project_update.model_dump(exclude_unset=True)
     project = await project_edits.update_project(session, scope, project_id, changes)
@@ -99,7 +99,7 @@ async def read_project_members(
 async def add_project_member(
     project_id: int,
     member_request: ProjectMemberRequest,
-    session: DatabaseSession,
+    session: EditSession,
     scope: CurrentScope,
 ) -> UserResponse:
     user = await project_edits.add_project_member(
@@ -111,7 +111,7 @@ async def add_project_member(
 
 @router.delete("/projects/{project_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_project_member(
-    project_id: int, user_id: int, session: DatabaseSession, scope: CurrentScope
+    project_id: int, user_id: int, session: EditSession, scope: CurrentScope
 ) -> None:
     await project_edits.remove_project_member(session, scope, project_id, user_id)
     await session.commit()

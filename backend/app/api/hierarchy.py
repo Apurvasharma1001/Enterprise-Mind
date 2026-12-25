@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.api.dependencies import DatabaseSession
+from app.api.dependencies import DatabaseSession, EditSession
 from app.api.field_types import Name
 from app.auth.dependencies import CurrentScope
 from app.db.repositories import hierarchy_edits
@@ -59,7 +59,7 @@ async def read_departments(
 
 @router.post("/departments", status_code=status.HTTP_201_CREATED)
 async def create_department(
-    department_request: DepartmentRequest, session: DatabaseSession, scope: CurrentScope
+    department_request: DepartmentRequest, session: EditSession, scope: CurrentScope
 ) -> DepartmentResponse:
     department = await hierarchy_edits.create_department(session, scope, department_request.name)
     await session.commit()
@@ -70,7 +70,7 @@ async def create_department(
 async def update_department(
     department_id: int,
     department_request: DepartmentRequest,
-    session: DatabaseSession,
+    session: EditSession,
     scope: CurrentScope,
 ) -> DepartmentResponse:
     department = await hierarchy_edits.rename_department(
@@ -88,7 +88,7 @@ async def read_teams(session: DatabaseSession, scope: CurrentScope) -> list[Team
 
 @router.post("/teams", status_code=status.HTTP_201_CREATED)
 async def create_team(
-    team_create: TeamCreate, session: DatabaseSession, scope: CurrentScope
+    team_create: TeamCreate, session: EditSession, scope: CurrentScope
 ) -> TeamResponse:
     team = await hierarchy_edits.create_team(session, scope, **team_create.model_dump())
     await session.commit()
@@ -97,7 +97,7 @@ async def create_team(
 
 @router.patch("/teams/{team_id}")
 async def update_team(
-    team_id: int, team_update: TeamUpdate, session: DatabaseSession, scope: CurrentScope
+    team_id: int, team_update: TeamUpdate, session: EditSession, scope: CurrentScope
 ) -> TeamResponse:
     changes = team_update.model_dump(exclude_unset=True)
     team = await hierarchy_edits.update_team(session, scope, team_id, changes)

@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import DatabaseSession
+from app.api.dependencies import DatabaseSession, EditSession
 from app.api.field_types import CommitEmails, Email, GitHubUsername, Name
 from app.auth.access_scope import AccessScope
 from app.auth.dependencies import CurrentScope, CurrentUser
@@ -111,7 +111,7 @@ async def read_me(session: DatabaseSession, user: CurrentUser, scope: CurrentSco
 
 @router.patch("/me")
 async def update_me(
-    profile_update: ProfileUpdate, session: DatabaseSession, user: CurrentUser, scope: CurrentScope
+    profile_update: ProfileUpdate, session: EditSession, user: CurrentUser, scope: CurrentScope
 ) -> MeResponse:
     changes = profile_update.model_dump(exclude_unset=True)
     await profile_edits.update_profile(session, scope, changes)
@@ -137,7 +137,7 @@ async def read_users(session: DatabaseSession, scope: CurrentScope) -> list[User
 
 @router.post("/users", status_code=status.HTTP_201_CREATED)
 async def create_user(
-    user_create: UserCreate, session: DatabaseSession, scope: CurrentScope
+    user_create: UserCreate, session: EditSession, scope: CurrentScope
 ) -> UserResponse:
     user = await user_edits.create_user(session, scope, **user_create.model_dump())
     await session.commit()
@@ -146,7 +146,7 @@ async def create_user(
 
 @router.patch("/users/{user_id}")
 async def update_user(
-    user_id: int, user_update: UserUpdate, session: DatabaseSession, scope: CurrentScope
+    user_id: int, user_update: UserUpdate, session: EditSession, scope: CurrentScope
 ) -> UserResponse:
     changes = user_update.model_dump(exclude_unset=True)
     user = await user_edits.update_user(session, scope, user_id, changes)

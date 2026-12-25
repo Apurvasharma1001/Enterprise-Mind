@@ -8,13 +8,14 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, MockTransport
-from neo4j import AsyncDriver
+from neo4j import AsyncDriver, AsyncGraphDatabase
 from qdrant_client import AsyncQdrantClient, QdrantClient, models
 from redis.asyncio import Redis
 from sqlalchemy import URL, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.api.dependencies import (
+    get_edit_session,
     get_event_producer,
     get_github_client,
     get_redis,
@@ -57,6 +58,8 @@ TEST_COLLECTION = "chunks_test"
 # Tests empty the graph, and Neo4j Community has only one, so they use a server of their own:
 # docker compose --profile tests up -d --wait neo4j-test
 TEST_NEO4J_URI = "bolt://localhost:7688"
+# Nothing listens on this port.
+CLOSED_NEO4J_URI = "bolt://localhost:1"
 
 
 def build_alembic_config(database_url: URL) -> Config:
@@ -266,6 +269,13 @@ async def graph(neo4j_settings: Settings) -> AsyncIterator[AsyncDriver]:
 
 
 @pytest.fixture
+async def unreachable_graph() -> AsyncIterator[AsyncDriver]:
+    """A knowledge graph whose server does not answer, and is not asked a second time."""
+    async with AsyncGraphDatabase.driver(CLOSED_NEO4J_URI, max_transaction_retry_time=0) as graph:
+        yield graph
+
+
+@pytest.fixture
 def producer() -> RecordingProducer:
     """Keeps the events that the app or a worker sends, for the test to read."""
     return RecordingProducer()
@@ -287,6 +297,8 @@ def app(
     """The app, whose requests use the test's database session, Redis, producer and channel."""
     app = create_app()
     app.dependency_overrides[get_session] = lambda: session
+    # An edit's copy in the graph takes a tenth of a second, so only the tests about it make one.
+    app.dependency_overrides[get_edit_session] = lambda: session
     app.dependency_overrides[get_redis] = lambda: redis
     app.dependency_overrides[get_event_producer] = lambda: producer
     app.dependency_overrides[get_status_channel] = lambda: status_channel

@@ -1,4 +1,6 @@
-"""The index-worker: puts each sync job's commit into the search index (FR-19, D-44, D-55).
+"""The index-worker: puts each sync job's commit into the search index and the knowledge graph.
+
+See FR-19, D-44, D-55 and D-58.
 
 Run from the backend folder: uv run python -m app.workers.index_worker
 """
@@ -9,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from neo4j import AsyncDriver
 from qdrant_client import AsyncQdrantClient
 from redis.asyncio import Redis
 from sqlalchemy import select
@@ -27,6 +30,7 @@ from app.events.producer import EventProducer
 from app.events.sync_status import SyncStatusChannel
 from app.events.topics import AnalysisReady, KnowledgeUpdated, Topic
 from app.github.cloner import read_files
+from app.knowledge.graph_writer import copy_to_graph, create_constraints, create_graph_driver
 from app.knowledge.vector_writer import ChunkIndex, IndexChanges
 from app.retrieval.model_service_client import ModelServiceClient
 from app.workers.consumer import Worker, run_worker
@@ -42,6 +46,7 @@ class IndexWorker:
     producer: EventProducer
     status_channel: SyncStatusChannel
     chunk_index: ChunkIndex
+    graph: AsyncDriver
     clones_path: Path
 
     async def handle(self, ready: AnalysisReady) -> None:
@@ -83,6 +88,7 @@ class IndexWorker:
         # reads hold, as in the analysis-worker.
         await session.commit()
         changes = await self.update_index(repository, head_sha, paths)
+        await copy_to_graph(self.graph, session, [repository.id])
         # A newer job can have stored its files in the meantime.
         if await close_replaced_job(session, job):
             return None
@@ -166,14 +172,17 @@ async def run_index_worker() -> None:
             EventProducer(settings.kafka_bootstrap_servers) as producer,
             Redis.from_url(settings.redis_url) as redis,
             ModelServiceClient(settings.model_service_url) as model_service,
+            create_graph_driver(settings) as graph,
         ):
             chunk_index = ChunkIndex(qdrant, model_service)
             await chunk_index.create_if_missing()
+            await create_constraints(graph)
             index_worker = IndexWorker(
                 create_session_factory(engine),
                 producer,
                 SyncStatusChannel(redis),
                 chunk_index,
+                graph,
                 settings.clones_path,
             )
             worker = Worker(

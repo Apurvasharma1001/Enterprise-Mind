@@ -3,7 +3,13 @@ from datetime import datetime
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.api.dependencies import DatabaseSession, GitHubApi, KafkaProducer, StatusChannel
+from app.api.dependencies import (
+    DatabaseSession,
+    EditSession,
+    GitHubApi,
+    KafkaProducer,
+    StatusChannel,
+)
 from app.auth.dependencies import CurrentScope
 from app.db.models import SyncReason, SyncStatus
 from app.db.repositories import project_edits, repository_links
@@ -58,7 +64,7 @@ async def read_project_repositories(
 async def link_repository(
     project_id: int,
     link_request: RepositoryLinkRequest,
-    session: DatabaseSession,
+    session: EditSession,
     scope: CurrentScope,
     github: GitHubApi,
     producer: KafkaProducer,
@@ -79,7 +85,7 @@ async def link_repository(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def unlink_repository(
-    project_id: int, repository_id: int, session: DatabaseSession, scope: CurrentScope
+    project_id: int, repository_id: int, session: EditSession, scope: CurrentScope
 ) -> None:
     await repository_links.unlink_repository(session, scope, project_id, repository_id)
     await session.commit()

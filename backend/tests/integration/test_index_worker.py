@@ -1,8 +1,11 @@
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
+from neo4j import AsyncDriver
+from neo4j.exceptions import ServiceUnavailable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -18,6 +21,7 @@ from app.workers.index_worker import IndexWorker
 from tests.fake_model_service import FakeModelService
 from tests.git_repositories import commit_all, create_repository, write_file
 from tests.github_replies import HELLO_WORLD_ID, FakeGitHub
+from tests.graph_reads import read_connections
 from tests.index_reads import read_payloads, read_texts
 from tests.recording_channel import RecordingChannel
 from tests.recording_producer import RecordingProducer
@@ -47,9 +51,12 @@ def index_worker(
     producer: RecordingProducer,
     status_channel: RecordingChannel,
     chunk_index: ChunkIndex,
+    graph: AsyncDriver,
     clone_path: Path,
 ) -> IndexWorker:
-    return IndexWorker(session_factory, producer, status_channel, chunk_index, clone_path.parent)
+    return IndexWorker(
+        session_factory, producer, status_channel, chunk_index, graph, clone_path.parent
+    )
 
 
 @pytest.fixture
@@ -224,6 +231,45 @@ async def test_job_can_be_tried_again_after_the_model_service_failed(
 
     assert (await read_job(session, ready.sync_job_id)).status == SyncJobStatus.SUCCEEDED
     assert producer.sent == [knowledge_updated(ready, chunk_count=1)]
+
+
+async def test_job_copies_what_was_found_in_its_repository_into_the_graph(
+    session: AsyncSession,
+    index_worker: IndexWorker,
+    repository: Repository,
+    clone_path: Path,
+    graph: AsyncDriver,
+) -> None:
+    head_sha = await read_head_sha(clone_path)
+    await save_files(session, repository, ["README.md", "shop/cart.py"])
+    other_repository = await save_repository(session, HELLO_WORLD_ID + 1, "Spoon-Knife")
+    await save_files(session, other_repository, ["index.html"])
+
+    await index_worker.handle(await save_analysed_job(session, repository, head_sha=head_sha))
+
+    assert await read_connections(graph) == [
+        ("octocat/Hello-World", "CONTAINS", "README.md"),
+        ("octocat/Hello-World", "CONTAINS", "shop/cart.py"),
+    ]
+
+
+async def test_job_can_be_tried_again_after_neo4j_did_not_answer(
+    session: AsyncSession,
+    index_worker: IndexWorker,
+    producer: RecordingProducer,
+    repository: Repository,
+    unreachable_graph: AsyncDriver,
+) -> None:
+    ready = await save_analysed_job(session, repository)
+    with pytest.raises(ServiceUnavailable):
+        await replace(index_worker, graph=unreachable_graph).handle(ready)
+    assert (await read_job(session, ready.sync_job_id)).status == SyncJobStatus.INDEXING
+    assert producer.sent == []
+
+    await index_worker.handle(ready)
+
+    assert (await read_job(session, ready.sync_job_id)).status == SyncJobStatus.SUCCEEDED
+    assert producer.sent == [knowledge_updated(ready)]
 
 
 async def test_finished_job_records_its_commit_and_shows_the_repository_indexed(
