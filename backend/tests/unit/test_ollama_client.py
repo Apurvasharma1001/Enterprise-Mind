@@ -33,7 +33,7 @@ async def read_reply(
     transport: httpx.AsyncBaseTransport, schema: dict[str, Any] | None = None
 ) -> str:
     async with OllamaClient(ADDRESS, MODEL, transport) as ollama:
-        return "".join([piece async for piece in ollama.stream_reply(QUESTION, schema)])
+        return await ollama.write_reply(QUESTION, schema)
 
 
 async def test_pieces_arrive_while_the_model_is_still_writing() -> None:
@@ -53,6 +53,12 @@ async def test_pieces_arrive_while_the_model_is_still_writing() -> None:
             first_piece_arrived.set()
 
     assert pieces == ["Vikram", " and Priya", ""]
+
+
+async def test_whole_reply_joins_the_pieces() -> None:
+    transport = reply_with(write_line("Vikram"), write_line(" and Priya"), write_line("", "stop"))
+
+    assert await read_reply(transport) == "Vikram and Priya"
 
 
 async def test_request_names_the_model_and_the_form_of_the_reply() -> None:

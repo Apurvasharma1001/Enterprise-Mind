@@ -79,6 +79,12 @@ class OllamaClient:
                 f"the connection to Ollama at {self.http.base_url} failed: {error!r}"
             ) from error
 
+    async def write_reply(
+        self, messages: list[ChatMessage], schema: dict[str, Any] | None = None
+    ) -> str:
+        """Return the whole reply, for callers that cannot use a part of it."""
+        return "".join([piece async for piece in self.stream_reply(messages, schema)])
+
 
 def read_piece(line: str) -> str:
     """Return the text in a line of Ollama's reply, unless the line says that the reply failed."""
