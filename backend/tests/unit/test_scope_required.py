@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.planner import Plan, Topic, find_planned_projects
 from app.auth.access_scope import ScopeRequired
 from app.db.models import ProjectStatus, Role
 from app.db.repositories import hierarchy_edits, project_edits, repository_links, user_edits
@@ -37,6 +38,7 @@ NO_GITHUB: Any = None
 # So must a search or a read of the graph, before it would need Qdrant, a model or Neo4j.
 NO_SERVICE: Any = None
 HELLO_WORLD = RepositoryReference(owner="octocat", name="Hello-World")
+PLAN = Plan(topics=[Topic.PEOPLE], project="Search", language=None, folder=None, search=None)
 
 SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "list_departments": lambda session: list_departments(session, NO_SCOPE),
@@ -102,6 +104,9 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "find_projects": lambda session: project_names.find_projects(session, NO_SCOPE, "Search"),
     "find_projects_in_question": lambda session: project_names.find_projects_in_question(
         session, NO_SCOPE, "Who works on Search?"
+    ),
+    "find_planned_projects": lambda session: find_planned_projects(
+        session, NO_SCOPE, PLAN, "Who works on Search?"
     ),
     "read_project_state": lambda session: project_facts.read_project_state(session, NO_SCOPE, 1),
     "list_people": lambda session: project_facts.list_people(session, NO_SCOPE, 1),
