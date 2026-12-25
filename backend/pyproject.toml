@@ -10,6 +10,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "neo4j>=6.4.1",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
     "qdrant-client>=1.21.0",

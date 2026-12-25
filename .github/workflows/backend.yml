@@ -43,6 +43,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # The tests' own server of docker-compose.yml, on the same port.
+      neo4j-test:
+        image: neo4j:5.26.34-community
+        env:
+          NEO4J_AUTH: none
+        ports:
+          - 7688:7687
+        options: >-
+          --health-cmd "bash -c ':> /dev/tcp/127.0.0.1/7687'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
       # The broker of docker-compose.yml with only the listener that .env.example names,
       # localhost:9094.
       kafka:

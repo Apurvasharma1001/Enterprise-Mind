@@ -41,6 +41,33 @@ services:
       timeout: 5s
       retries: 10
 
+  # Neo4j Community has a single database and the integration tests empty it, so they have a
+  # small server of their own (D-58), which only this command starts:
+  # docker compose --profile tests up -d --wait neo4j-test
+  neo4j-test:
+    image: neo4j:5.26.34-community
+    profiles: [tests]
+    environment:
+      # It is reachable from this machine only and holds nothing but made-up data.
+      NEO4J_AUTH: none
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 256m
+      NEO4J_server_memory_pagecache_size: 64m
+      # The data stays in memory, so the log of the changes starts a new file at 1 MB instead of
+      # 256 MB, and old files go.
+      NEO4J_db_tx__log_rotation_size: 1m
+      NEO4J_db_tx__log_rotation_retention__policy: keep_none
+    ports:
+      - "127.0.0.1:7688:7687"
+    tmpfs:
+      - /data
+    mem_limit: 800m
+    healthcheck:
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/7687"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
   qdrant:
     image: qdrant/qdrant:v1.20.3
     ports:
