@@ -25,7 +25,7 @@ from app.db.repositories.projects import (
     list_projects,
 )
 from app.github.repository_url import RepositoryReference
-from app.retrieval import project_facts
+from app.retrieval import project_facts, project_graph
 from app.retrieval.vector_search import ChunkSearch
 
 pytestmark = pytest.mark.anyio
@@ -34,7 +34,7 @@ pytestmark = pytest.mark.anyio
 NO_SCOPE: Any = None
 # A link must stop at the scope check, before it would need GitHub.
 NO_GITHUB: Any = None
-# So must a search, before it would need Qdrant or the model service.
+# So must a search or a read of the graph, before it would need Qdrant, a model or Neo4j.
 NO_SERVICE: Any = None
 HELLO_WORLD = RepositoryReference(owner="octocat", name="Hello-World")
 
@@ -105,6 +105,12 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "list_technologies": lambda session: project_facts.list_technologies(session, NO_SCOPE, 1),
     "list_datasets": lambda session: project_facts.list_datasets(session, NO_SCOPE, 1),
     "list_files": lambda session: project_facts.list_files(session, NO_SCOPE, 1),
+    "read_project_graph": lambda session: project_graph.read_project_graph(
+        NO_SERVICE, session, NO_SCOPE, 1
+    ),
+    "list_shared_items": lambda session: project_graph.list_shared_items(
+        NO_SERVICE, session, NO_SCOPE, 1
+    ),
     "find_chunks": lambda session: ChunkSearch(NO_SERVICE, NO_SERVICE).find_chunks(
         session, NO_SCOPE, "How does somebody log in?", limit=10
     ),
