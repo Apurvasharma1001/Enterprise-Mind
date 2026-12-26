@@ -130,6 +130,26 @@ async def test_name_with_a_typing_mistake_finds_the_project_only_for_those_who_m
     assert names_found == {"Vikram": ["Payment Gateway"], "Rohan": []}
 
 
+async def test_part_of_a_name_finds_every_project_in_scope_that_has_it(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    linked_repositories: dict[str, Repository],
+) -> None:
+    linked_repositories["Payment Gateway"].name = "spring-checkout-example"
+    linked_repositories["Deploy Pipeline"].name = "checkout-pipeline"
+    kavya_scope = await scope_of(session, demo_users["Kavya"])
+    rohan_scope = await scope_of(session, demo_users["Rohan"])
+
+    async def find_names(scope: AccessScope, name: str) -> list[str]:
+        return [project.project_name for project in await find_projects(session, scope, name)]
+
+    assert await find_names(kavya_scope, "the checkout") == ["Deploy Pipeline", "Payment Gateway"]
+    assert await find_names(kavya_scope, "the checkout example") == ["Payment Gateway"]
+    assert await find_names(rohan_scope, "the checkout example") == []
+    # Its words are in two names of the project and not in one.
+    assert await find_names(kavya_scope, "the payment example") == []
+
+
 async def test_hidden_project_is_not_mistaken_for_a_visible_one_with_a_similar_name(
     session: AsyncSession, demo_users: dict[str, User], demo_projects: dict[str, Project]
 ) -> None:
