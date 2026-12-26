@@ -4,7 +4,10 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.knowledge_graph import collect_shared_items
 from app.agents.planner import Plan, Topic, find_planned_projects
+from app.agents.research import collect_passages
+from app.agents.structured_data import collect_facts
 from app.auth.access_scope import ScopeRequired
 from app.db.models import ProjectStatus, Role
 from app.db.repositories import hierarchy_edits, project_edits, repository_links, user_edits
@@ -28,6 +31,7 @@ from app.db.repositories.projects import (
 )
 from app.github.repository_url import RepositoryReference
 from app.retrieval import project_facts, project_graph, project_names
+from app.retrieval.project_names import FoundProject
 from app.retrieval.vector_search import ChunkSearch
 
 pytestmark = pytest.mark.anyio
@@ -39,7 +43,15 @@ NO_GITHUB: Any = None
 # So must a search or a read of the graph, before it would need Qdrant, a model or Neo4j.
 NO_SERVICE: Any = None
 HELLO_WORLD = RepositoryReference(owner="octocat", name="Hello-World")
-PLAN = Plan(topics=[Topic.PEOPLE], project="Search", language=None, folder=None, search=None)
+QUESTION = "Who works on Search, and what does it share?"
+PLAN = Plan(
+    topics=[Topic.PEOPLE, Topic.CODE_SEARCH, Topic.SHARED],
+    project="Search",
+    language=None,
+    folder=None,
+    search="search",
+)
+SEARCH = FoundProject(1, "Search", "Platform", "Search", ["octocat/search"])
 
 SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "list_departments": lambda session: list_departments(session, NO_SCOPE),
@@ -105,10 +117,10 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     ),
     "find_projects": lambda session: project_names.find_projects(session, NO_SCOPE, "Search"),
     "find_projects_in_question": lambda session: project_names.find_projects_in_question(
-        session, NO_SCOPE, "Who works on Search?"
+        session, NO_SCOPE, QUESTION
     ),
     "find_planned_projects": lambda session: find_planned_projects(
-        session, NO_SCOPE, PLAN, "Who works on Search?"
+        session, NO_SCOPE, PLAN, QUESTION
     ),
     "read_project_state": lambda session: project_facts.read_project_state(session, NO_SCOPE, 1),
     "list_people": lambda session: project_facts.list_people(session, NO_SCOPE, 1),
@@ -126,6 +138,13 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     ),
     "find_candidates": lambda session: ChunkSearch(NO_SERVICE, NO_SERVICE).find_candidates(
         session, NO_SCOPE, "How does somebody log in?"
+    ),
+    "collect_facts": lambda session: collect_facts(session, NO_SCOPE, PLAN, [SEARCH], QUESTION),
+    "collect_shared_items": lambda session: collect_shared_items(
+        NO_SERVICE, session, NO_SCOPE, PLAN, [SEARCH], QUESTION
+    ),
+    "collect_passages": lambda session: collect_passages(
+        session, NO_SCOPE, ChunkSearch(NO_SERVICE, NO_SERVICE), PLAN, [SEARCH]
     ),
 }
 
