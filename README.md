@@ -211,7 +211,7 @@ cd backend
 uv run python -m scripts.ask_model "Say hello in five words."
 ```
 
-The model sees only this sentence, so it knows nothing about the projects. If the script says that the connection failed, Ollama or the container is not running: start Ollama from the Windows Start menu, and the container with `docker compose up -d`. `uv run pytest -m live` runs the four tests that ask the real model; `uv run pytest` leaves them out.
+The model sees only this sentence, so it knows nothing about the projects. If the script says that the connection failed, Ollama or the container is not running: start Ollama from the Windows Start menu, and the container with `docker compose up -d`. `uv run pytest -m live` runs the six tests that ask the real model; `uv run pytest` leaves them out.
 
 The Planner Agent uses the model to turn a question into a plan (SRS D-60). The model says which of nine topics the question is about and which project it names, and code finds that project among those the person may see. This prints the plan:
 
@@ -235,6 +235,16 @@ uv run python -m scripts.show_evidence rohan.das@technova.test "How does login w
 uv run python -m scripts.show_evidence nisha.kapoor@technova.test "Is any other team using the same dataset as Crop Prediction?"
 ```
 
-Each piece of evidence has a number, which the answer will cite, and a link to what shows it: a page on GitHub, or the project's page, such as `/projects/5`, which comes with the web interface. Facts are full sentences. Of a piece of a file, only the place is printed. The second question finds a dataset that the ML Pipeline uses too. Asked by karan.malhotra@technova.test, it finds none, because the ML Pipeline belongs to another team than Karan's.
+Each piece of evidence has a number, which the answer cites, and a link to what shows it: a page on GitHub, or the project's page, such as `/projects/5`, which comes with the web interface. Facts are full sentences. Of a piece of a file, only the place is printed. The second question finds a dataset that the ML Pipeline uses too. Asked by karan.malhotra@technova.test, it finds none, because the ML Pipeline belongs to another team than Karan's.
+
+The Reasoning Agent lets the model write the answer from this evidence, in one to three short statements that each name their sources, and the Verification Agent checks every number and name in them (SRS D-62). LangGraph runs all agents in order. This asks a question as a demo person and prints each statement as soon as it is checked, then its sources:
+
+```bash
+uv run python -m scripts.ask_as_user rohan.das@technova.test "How does login work in the auth service?"
+uv run python -m scripts.ask_as_user nisha.kapoor@technova.test "Is any other team using the same dataset as Crop Prediction?"
+uv run python -m scripts.ask_as_user rohan.das@technova.test "How complete is the payment service?"
+```
+
+An answer takes one to four seconds, and starting the script about two. After a pause of five minutes, the first answer takes about five seconds longer, because Ollama has to load the model again. The third question gets "I can't find that within your access scope", because Rohan may not see the Payment Service; vikram.singh@technova.test gets an answer. The instructions for the model are in `app/llm/prompts/reasoning.txt`.
 
 The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running, and also `neo4j-test`, a small Neo4j of their own. Neo4j Community has a single database and the tests start with an empty graph, so in the main Neo4j they would delete the knowledge graph. `neo4j-test` keeps its data in memory, uses up to 0.8 GB, and stops with `docker compose --profile tests stop neo4j-test`. The tests rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

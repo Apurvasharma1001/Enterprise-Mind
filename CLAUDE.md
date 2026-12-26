@@ -105,7 +105,7 @@ enterprisemind/
       retrieval/
         vector_search.py        Qdrant hybrid query (dense + BM25, RRF), then the reranker's second vote
         sql_templates.py        the queries for a project's facts, with one scope check for all
-        project_names.py        the projects that a name means, also with a typing mistake (D-60)
+        project_names.py        the projects that a name means, also misspelled or in part (D-60, D-62)
         project_facts.py        a project's state, people, technologies, datasets and files
         project_estimates.py    from the state: active or not, and the range of completion
         evidence.py             where a fact can be checked: on GitHub, or on the project's page
@@ -114,7 +114,7 @@ enterprisemind/
         model_service_client.py  vectors for texts, and the reranker's scores for passages
         evidence_pack.py        the evidence for a question, shortened and numbered E1 to En (D-61)
       agents/
-        state.py                workflow state (TypedDict / dataclass)
+        state.py                what the steps of the workflow hand on, and one statement of an answer
         planner.py              a question's topics, its project and what to look for (D-60)
         structured_data.py      the facts that a plan asks for, from PostgreSQL (D-61)
         status_sentences.py     status and completion in full sentences, each with its link
@@ -123,9 +123,10 @@ enterprisemind/
         research.py             pieces of code and documents that fit what a plan looks for
         knowledge_graph.py      what a project shares with others in scope, from Neo4j
         memory.py
-        reasoning.py
-        verification.py
-        workflow.py             LangGraph graph wiring
+        reasoning.py            the answer as short statements, written by the model from the evidence (D-62)
+        verification.py         checks the numbers and names of a statement against its sources
+        fixed_replies.py        what is said when nothing can be looked up or nothing answers
+        workflow.py             connects the agents with LangGraph, and switches LangSmith off
       llm/
         ollama_client.py
         prompts/                prompt templates as .txt or .jinja files
@@ -143,6 +144,7 @@ enterprisemind/
       unit/
       integration/
       fake_model_service.py     made-up vectors and scores instead of the model service
+      fake_ollama.py            prepared replies instead of the language model
       github_replies.py         GitHub REST replies and a fake GitHub for the tests
       recording_channel.py      a sync status channel that also keeps what it announces
       recording_producer.py     a Kafka producer that keeps events instead of sending them
@@ -163,6 +165,7 @@ enterprisemind/
       show_plan.py
       measure_planner.py
       show_evidence.py
+      ask_as_user.py
   data/
     seed/
       hierarchy.toml            demo organization for seed_hierarchy
@@ -236,6 +239,7 @@ cd backend && uv run python -m scripts.ask_model "Say hello in five words."   se
 cd backend && uv run python -m scripts.show_plan rohan.das@technova.test "Who works on the auth service?"   print how a question is planned
 cd backend && uv run python -m scripts.measure_planner meera.krishnan@technova.test ../evaluation/benchmark/planner_questions.jsonl   measure the Planner
 cd backend && uv run python -m scripts.show_evidence rohan.das@technova.test "How does login work?"   print the evidence for a question
+cd backend && uv run python -m scripts.ask_as_user rohan.das@technova.test "How does login work?"   ask a question as a demo person
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```
