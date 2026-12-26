@@ -22,6 +22,8 @@ class FoundProject:
     project_id: int
     project_name: str
     team_name: str
+    # The name, followed by the team if another project in scope has the same one.
+    unique_name: str
     # With their owners, such as "octocat/Hello-World".
     repository_names: list[str]
 

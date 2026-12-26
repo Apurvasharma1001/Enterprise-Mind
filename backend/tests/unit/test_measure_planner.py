@@ -14,8 +14,10 @@ QUESTION_FILES = [
     BENCHMARK / "planner_questions.jsonl",
     BENCHMARK / "planner_tuning_questions.jsonl",
 ]
-AUTH_SERVICE = FoundProject(1, "Auth Service", "Platform", ["technova/auth-service"])
-SHOP = FoundProject(2, "Shop", "Payments", ["technova/shop"])
+AUTH_SERVICE = FoundProject(
+    1, "Auth Service", "Platform", "Auth Service", ["technova/auth-service"]
+)
+SHOP = FoundProject(2, "Shop", "Payments", "Shop", ["technova/shop"])
 
 
 def make_plan(*topics: Topic, project: str | None = "auth service", **fields: str) -> Plan:

@@ -4,7 +4,9 @@ from app.agents.planner import Plan, Topic
 from app.retrieval.project_names import FoundProject
 from scripts.show_plan import describe_plan
 
-AUTH_SERVICE = FoundProject(1, "Auth Service", "Platform", ["technova/auth-service"])
+AUTH_SERVICE = FoundProject(
+    1, "Auth Service", "Platform", "Auth Service", ["technova/auth-service"]
+)
 
 
 def test_plan_is_described_by_the_project_found_and_what_its_topics_use() -> None:

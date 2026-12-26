@@ -64,7 +64,9 @@ async def test_project_is_found_by_its_name_or_its_repositorys_name_in_any_spell
 
     project_id = demo_projects["Payment Gateway"].id
     assert found == [
-        FoundProject(project_id, "Payment Gateway", "Payments", ["technova/gateway-api"])
+        FoundProject(
+            project_id, "Payment Gateway", "Payments", "Payment Gateway", ["technova/gateway-api"]
+        )
     ]
 
 
@@ -80,7 +82,7 @@ async def test_general_word_in_a_projects_name_can_be_left_out(
     assert await find_projects(session, vikram_scope, "our project") == []
 
 
-async def test_name_that_two_teams_use_finds_only_the_projects_in_scope(
+async def test_name_that_two_teams_use_finds_only_the_projects_in_scope_and_tells_them_apart(
     session: AsyncSession,
     demo_users: dict[str, User],
     demo_teams: dict[str, Team],
@@ -94,17 +96,21 @@ async def test_name_that_two_teams_use_finds_only_the_projects_in_scope(
     session.add(analytics_project)
     await session.flush()
 
-    teams_found = {}
+    names_found = {}
     for person in ("Rohan", "Kavya", "Karan", "Meera"):
         scope = await scope_of(session, demo_users[person])
         found = await find_projects(session, scope, "payment gateway")
-        teams_found[person] = [project.team_name for project in found]
+        names_found[person] = [project.unique_name for project in found]
 
-    assert teams_found == {
+    # Kavya and Karan do not learn from the name that another team has such a project too.
+    assert names_found == {
         "Rohan": [],
-        "Kavya": ["Payments"],
-        "Karan": ["Analytics"],
-        "Meera": ["Analytics", "Payments"],
+        "Kavya": ["Payment Gateway"],
+        "Karan": ["Payment Gateway"],
+        "Meera": [
+            "Payment Gateway of the team Analytics",
+            "Payment Gateway of the team Payments",
+        ],
     }
 
 

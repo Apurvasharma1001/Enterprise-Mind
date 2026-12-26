@@ -8,6 +8,9 @@ projects whose team is in the scope, so a project outside it gives no rows.
 PROJECT_NAMES = """
 SELECT
     p.id AS project_id, p.name AS project_name, t.name AS team_name,
+    -- Two teams can each have a project of the same name.
+    p.name || CASE WHEN count(*) OVER (PARTITION BY p.name) > 1
+        THEN ' of the team ' || t.name ELSE '' END AS unique_name,
     array_remove(array_agg(r.owner || '/' || r.name ORDER BY r.owner, r.name), NULL)
         AS repository_names
 FROM projects p
