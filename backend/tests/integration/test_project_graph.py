@@ -1,9 +1,11 @@
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
 from neo4j import AsyncDriver
+from neo4j.exceptions import ServiceUnavailable
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,9 +15,10 @@ from app.analysis.dataset_rules import DatasetKind, DetectionRule
 from app.analysis.known_technologies import TechnologyCategory
 from app.analysis.technologies import DetectedTechnology, TechnologySource
 from app.auth.access_scope import AccessScope, resolve_access_scope
+from app.config import Settings
 from app.db.models import Project, ProjectRepository, Repository, Team, User
 from app.knowledge.contributor_links import link_contributors
-from app.knowledge.graph_writer import rebuild_graph
+from app.knowledge.graph_writer import create_graph_driver, rebuild_graph
 from app.knowledge.postgres_writer import (
     replace_contributors,
     replace_datasets,
@@ -132,6 +135,23 @@ async def test_project_of_another_team_reads_like_one_that_does_not_exist(
 
     assert out_of_scope == []
     assert await read(graph, session, kavya_scope, unused_id) == []
+
+
+@READS
+async def test_read_fails_at_once_while_neo4j_is_off(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    demo_projects: dict[str, Project],
+    read: ReadGraph,
+) -> None:
+    kavya_scope = await resolve_access_scope(session, demo_users["Kavya"])
+    project_id = demo_projects["Payment Gateway"].id
+
+    # Nothing listens on this port. A query alone would try for 30 seconds.
+    async with create_graph_driver(Settings(neo4j_uri="bolt://localhost:1")) as graph:
+        with pytest.raises(ServiceUnavailable):
+            async with asyncio.timeout(5):
+                await read(graph, session, kavya_scope, project_id)
 
 
 async def test_project_graph_connects_the_project_its_team_its_people_and_what_it_uses(

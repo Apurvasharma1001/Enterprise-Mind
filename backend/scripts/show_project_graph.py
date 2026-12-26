@@ -59,7 +59,6 @@ async def show_graph(settings: Settings, email: str, name: str) -> None:
             create_graph_driver(settings) as graph,
             create_session_factory(engine)() as session,
         ):
-            await graph.verify_connectivity()
             scope = await resolve_access_scope(session, await find_person(session, email))
             projects = await find_projects(session, scope, name)
             if not projects:

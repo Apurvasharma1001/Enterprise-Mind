@@ -93,6 +93,8 @@ async def read_records(
         "repository_ids": [repository.id for repository in repositories],
         "person_ids": [user.id for user in await list_users(session, scope)],
     }
+    # Fails at once while Neo4j is off; the query alone would keep trying for 30 seconds.
+    await graph.verify_connectivity()
     records, _, _ = await graph.execute_query(template, visible_ids, project_id=project_id)
     return records
 
