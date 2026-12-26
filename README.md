@@ -245,6 +245,15 @@ uv run python -m scripts.ask_as_user nisha.kapoor@technova.test "Is any other te
 uv run python -m scripts.ask_as_user rohan.das@technova.test "How complete is the payment service?"
 ```
 
-An answer takes one to four seconds, and starting the script about two. After a pause of five minutes, the first answer takes about five seconds longer, because Ollama has to load the model again. The third question gets "I can't find that within your access scope", because Rohan may not see the Payment Service; vikram.singh@technova.test gets an answer. The instructions for the model are in `app/llm/prompts/reasoning.txt`.
+The first statement comes after one to four seconds, a long answer is complete after about six, and starting the script takes two. After a pause of half an hour, the first answer takes about five seconds longer, because Ollama has to load the model again. The third question gets "I can't find that within your access scope", because Rohan may not see the Payment Service; vikram.singh@technova.test gets an answer. The instructions for the model are in `app/llm/prompts/reasoning.txt`.
+
+The API gives the same answers and stores them (SRS D-63). On the docs page, sign in as above and run `POST /api/ask` with a question. The page shows the reply once it is complete: the ids of the chat and the question, each statement, and the sources. To go on in the same chat, send its `chat_session_id` with the next question. `GET /api/ask/{message_id}/trace` shows what each step of an answer did and how long it took, but only to the person who asked. To see the statements arrive one by one, put an access token into `TOKEN` as for the sync status, then:
+
+```bash
+curl -N -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"question": "How does login work in the auth service?"}' http://localhost:8000/api/ask
+```
+
+Closing the connection stops the model. The table `audit_log` keeps every question with the teams that the person could see and the links of all evidence that the model got, also when there was no answer.
 
 The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running, and also `neo4j-test`, a small Neo4j of their own. Neo4j Community has a single database and the tests start with an empty graph, so in the main Neo4j they would delete the knowledge graph. `neo4j-test` keeps its data in memory, uses up to 0.8 GB, and stops with `docker compose --profile tests stop neo4j-test`. The tests rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

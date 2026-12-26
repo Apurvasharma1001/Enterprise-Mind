@@ -75,6 +75,7 @@ enterprisemind/
           project_edits.py      adding and changing projects and their members
           repository_links.py   linking GitHub repositories to projects and unlinking them
           sync_jobs.py          sync jobs and their stages (no scope: a job holds no knowledge)
+          chats.py              a person's own questions and answers, and the audit log (D-63)
       github/
         client.py               REST client with rate-limit handling
         cloner.py               blobless clone, fetch, diff
@@ -127,6 +128,7 @@ enterprisemind/
         verification.py         checks the numbers and names of a statement against its sources
         fixed_replies.py        what is said when nothing can be looked up or nothing answers
         workflow.py             connects the agents with LangGraph, and switches LangSmith off
+        answer.py               an answer while it is written: its statements, sources and steps (D-63)
       llm/
         ollama_client.py
         prompts/                prompt templates as .txt or .jinja files
