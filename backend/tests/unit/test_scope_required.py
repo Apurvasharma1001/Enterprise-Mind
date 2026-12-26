@@ -11,6 +11,7 @@ from app.agents.structured_data import collect_facts
 from app.auth.access_scope import ScopeRequired
 from app.db.models import ProjectStatus, Role
 from app.db.repositories import hierarchy_edits, project_edits, repository_links, user_edits
+from app.db.repositories.chats import add_question, find_chat_session
 from app.db.repositories.hierarchy import (
     get_department,
     get_team,
@@ -146,6 +147,8 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "collect_passages": lambda session: collect_passages(
         session, NO_SCOPE, ChunkSearch(NO_SERVICE, NO_SERVICE), PLAN, [SEARCH]
     ),
+    "add_question": lambda session: add_question(session, NO_SCOPE, QUESTION, None),
+    "find_chat_session": lambda session: find_chat_session(session, NO_SCOPE, 1),
 }
 
 
