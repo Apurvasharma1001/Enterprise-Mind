@@ -147,11 +147,15 @@ ORDER BY d.name, r.repository_name, found.evidence_path
 """
 
 # A folder counts at any depth: "tests" finds tests/test_login.py and backend/tests/conftest.py.
+# CSV and other formats are no languages of the inventory, so the ending counts too.
 FILES = f"""{PROJECT_IN_SCOPE}
 SELECT r.repository_name, r.revision, f.path, f.language, f.size_bytes
 FROM repository r
 JOIN repo_files f ON f.repository_id = r.id
-WHERE (CAST(:language AS text) IS NULL OR lower(f.language) = lower(:language))
+WHERE (
+        CAST(:language AS text) IS NULL
+        OR lower(:language) IN (lower(f.language), lower(split_part(f.path, '.', -1)))
+    )
     AND (
         CAST(:folder AS text) IS NULL
         OR strpos('/' || lower(f.path), '/' || lower(:folder) || '/') > 0

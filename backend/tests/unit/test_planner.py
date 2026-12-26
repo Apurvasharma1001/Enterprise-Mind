@@ -85,6 +85,7 @@ def test_name_of_a_project_stays_as_the_question_writes_it(name: str) -> None:
         (".ts", "TypeScript"),
         ("yml", "YAML"),
         ("COBOL", "COBOL"),
+        (".csv", "csv"),
         *((name, name) for name in INVENTORY_LANGUAGES),
     ],
 )

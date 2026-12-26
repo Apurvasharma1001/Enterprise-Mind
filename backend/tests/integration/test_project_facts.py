@@ -332,7 +332,13 @@ async def test_technologies_and_datasets_name_the_file_and_the_commit_that_show_
         (
             None,
             None,
-            ["README.md", "api/tests/test_api.py", "my_tests/run.py", "tests/conftest.py"],
+            [
+                "README.md",
+                "api/tests/test_api.py",
+                "data/csv/stock.CSV",
+                "my_tests/run.py",
+                "tests/conftest.py",
+            ],
         ),
         ("python", None, ["api/tests/test_api.py", "my_tests/run.py", "tests/conftest.py"]),
         (None, "tests", ["api/tests/test_api.py", "tests/conftest.py"]),
@@ -340,9 +346,10 @@ async def test_technologies_and_datasets_name_the_file_and_the_commit_that_show_
         ("Python", "Tests", ["api/tests/test_api.py", "tests/conftest.py"]),
         (None, "test", []),
         ("Go", None, []),
+        ("csv", None, ["data/csv/stock.CSV"]),
     ],
 )
-async def test_files_are_listed_by_language_and_by_folder_at_any_depth(
+async def test_files_are_listed_by_language_or_ending_and_by_folder_at_any_depth(
     session: AsyncSession,
     demo_users: dict[str, User],
     synced_projects: dict[str, Project],
@@ -353,6 +360,7 @@ async def test_files_are_listed_by_language_and_by_folder_at_any_depth(
 ) -> None:
     files = files_at("api/tests/test_api.py", "my_tests/run.py", "tests/conftest.py")
     files += files_at("README.md", language="Markdown")
+    files += files_at("data/csv/stock.CSV", language=None)
     await replace_files(session, linked_repositories["Deploy Pipeline"].id, files)
     rohan_scope = await scope_of(session, demo_users["Rohan"])
     project_id = synced_projects["Deploy Pipeline"].id

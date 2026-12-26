@@ -80,7 +80,7 @@ def read_plan(reply: str, question: str) -> Plan:
 
 def name_language(written: str) -> str:
     """Name a language as the file inventory does: "JavaScript" for "JS" or ".js"."""
-    return detect_language(f"file.{written}") or written
+    return detect_language(f"file.{written}") or written.lstrip(".")
 
 
 async def find_planned_projects(

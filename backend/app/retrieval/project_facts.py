@@ -204,7 +204,7 @@ async def list_files(
     language: str | None = None,
     folder: str | None = None,
 ) -> list[FileFact]:
-    """List a project's files, or only those in a language or a folder (FR-36)."""
+    """List a project's files, or only those with a language or ending or in a folder (FR-36)."""
     rows = await read_rows(
         session,
         scope,
