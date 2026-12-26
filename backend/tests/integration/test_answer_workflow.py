@@ -1,25 +1,24 @@
 """The whole workflow with PostgreSQL, Neo4j and Qdrant, and prepared replies of the model."""
 
 import asyncio
-import json
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import anyio
 import httpx
 import pytest
-from neo4j import AsyncDriver
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.answer import Answer
 from app.agents.fixed_replies import (
     NO_ANSWER,
     NOT_IN_SCOPE,
     REST_IS_MISSING,
     WHAT_CAN_BE_ASKED,
 )
-from app.agents.state import Statement
-from app.agents.workflow import COLLECTING_STEPS, Connections, answer_workflow
+from app.agents.state import Statement, Verdict
+from app.agents.workflow import COLLECTING_STEPS, Connections
 from app.analysis.chunker import Chunk, ChunkKind
 from app.analysis.file_inventory import InventoryFile
 from app.auth.access_scope import resolve_access_scope
@@ -28,8 +27,7 @@ from app.knowledge.postgres_writer import replace_files
 from app.knowledge.vector_writer import ChunkIndex
 from app.llm.ollama_client import OllamaClient
 from app.retrieval.evidence_pack import EvidenceItem
-from app.retrieval.vector_search import ChunkSearch
-from tests.fake_ollama import FakeOllama
+from tests.fake_ollama import FakeOllama, plan, reply, say
 
 pytestmark = pytest.mark.anyio
 
@@ -49,30 +47,15 @@ ROHAN_IS_A_MEMBER = Statement(sentence="Rohan Das is a declared member.", source
 
 
 @dataclass
-class Answer:
-    """What the workflow sent while it answered a question."""
-
+class FinishedAnswer:
     # What the model was asked: first for a plan, then for statements.
     asked: list[str]
-    statements: list[Statement] = field(default_factory=list)
-    steps: list[str] = field(default_factory=list)
-    evidence: dict[str, EvidenceItem] = field(default_factory=dict)
+    statements: list[Statement]
+    steps: list[str]
+    evidence: dict[str, EvidenceItem]
 
 
-type AskAs = Callable[..., Awaitable[Answer]]
-
-
-def plan(topic: str, project: str | None = None, language: str | None = None) -> str:
-    fields = {"folder": None, "language": language, "project": project, "search": None}
-    return json.dumps(fields | {"topics": [topic]})
-
-
-def reply(*statements: Statement) -> str:
-    return json.dumps([statement.model_dump() for statement in statements])
-
-
-def say(sentence: str, *sources: str) -> Statement:
-    return Statement(sentence=sentence, sources=list(sources))
+type AskAs = Callable[..., Awaitable[FinishedAnswer]]
 
 
 @pytest.fixture(autouse=True)
@@ -90,22 +73,6 @@ async def synced_repositories(
 
 
 @pytest.fixture
-def connect(
-    session_factory: async_sessionmaker[AsyncSession], graph: AsyncDriver, chunk_index: ChunkIndex
-) -> Callable[[OllamaClient], Connections]:
-    one_at_a_time = asyncio.Lock()
-
-    @asynccontextmanager
-    async def create_session() -> AsyncIterator[AsyncSession]:
-        # The sessions of a test share one connection, which does one thing at a time.
-        async with one_at_a_time, session_factory() as session:
-            yield session
-
-    search = ChunkSearch(chunk_index.qdrant, chunk_index.model_service, chunk_index.collection)
-    return lambda ollama: Connections(create_session, graph, search, ollama)
-
-
-@pytest.fixture
 def ask_as(
     session: AsyncSession,
     demo_users: dict[str, User],
@@ -113,25 +80,16 @@ def ask_as(
 ) -> AskAs:
     """Return a function that asks as a user, by first name, with these replies of the model."""
 
-    async def ask(first_name: str, *replies: str) -> Answer:
+    async def ask(first_name: str, *replies: str) -> FinishedAnswer:
         scope = await resolve_access_scope(session, demo_users[first_name])
         model = FakeOllama(*replies)
-        answer = Answer(model.asked)
+        answer = Answer()
         async with model.connect() as ollama:
-            async for part in answer_workflow.astream(
-                {"question": QUESTION, "scope": scope},
-                context=connect(ollama),
-                stream_mode=["custom", "updates"],
-                version="v2",
-            ):
-                if part["type"] == "custom":
-                    answer.statements.append(part["data"])
-                elif part["type"] == "updates":
-                    answer.steps.extend(part["data"])
-                    if "evidence_pack" in part["data"]:
-                        answer.evidence = part["data"]["evidence_pack"]["evidence"]
+            sent = [part async for part in answer.write(connect(ollama), scope, QUESTION)]
         assert model.replies == []
-        return answer
+        assert [part for part in sent if isinstance(part, Statement)] == answer.statements
+        steps = [step.name for step in answer.trace]
+        return FinishedAnswer(model.asked, answer.statements, steps, answer.evidence)
 
     return ask
 
@@ -277,25 +235,80 @@ async def test_statement_is_sent_while_the_model_writes_the_next_one(
     whole_reply = reply(ROHAN_IS_A_MEMBER, say("He is a member.", "E2"))
     middle = whole_reply.index("He is")
 
-    async def write_in_two_pieces() -> AsyncIterator[bytes]:
-        for piece in (whole_reply[:middle], whole_reply[middle:]):
-            yield json.dumps({"message": {"content": piece}}).encode() + b"\n"
-            await first_statement_arrived.wait()
-
-    def answer(request: httpx.Request) -> httpx.Response:
-        if json.loads(request.content)["messages"][-1]["content"] == QUESTION:
-            content = plan("people", "Deploy Pipeline")
-            return httpx.Response(200, json={"message": {"content": content}})
-        return httpx.Response(200, content=write_in_two_pieces())
+    async def write_in_two_pieces() -> AsyncIterator[str]:
+        yield whole_reply[:middle]
+        await first_statement_arrived.wait()
+        yield whole_reply[middle:]
 
     scope = await resolve_access_scope(session, demo_users["Rohan"])
     arrived = []
-    transport = httpx.MockTransport(answer)
-    async with OllamaClient("http://ollama.test", "m", transport) as ollama, asyncio.timeout(5):
-        async for statement in answer_workflow.astream(
-            {"question": QUESTION, "scope": scope}, context=connect(ollama), stream_mode="custom"
-        ):
-            arrived.append(statement)
-            first_statement_arrived.set()
+    model = FakeOllama(plan("people", "Deploy Pipeline"), write_in_two_pieces())
+    async with model.connect() as ollama, asyncio.timeout(5):
+        async for part in Answer().write(connect(ollama), scope, QUESTION):
+            if isinstance(part, Statement):
+                arrived.append(part)
+                first_statement_arrived.set()
 
     assert len(arrived) == 2
+
+
+async def test_trace_holds_when_each_step_ran_and_what_it_found(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    connect: Callable[[OllamaClient], Connections],
+) -> None:
+    replies = [plan("people", "Deploy Pipeline"), reply(say("Rohan has 5 commits.", "E2"))]
+
+    async def answer_after_a_while(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0.05)
+        return httpx.Response(200, json={"message": {"content": replies.pop(0)}})
+
+    scope = await resolve_access_scope(session, demo_users["Rohan"])
+    answer = Answer()
+    transport = httpx.MockTransport(answer_after_a_while)
+    async with OllamaClient("http://ollama.test", "m", transport) as ollama:
+        async for _ in answer.write(connect(ollama), scope, QUESTION):
+            pass
+
+    steps = {step.name: step for step in answer.trace}
+    assert steps["planner"].result["projects"][0].project_name == "Deploy Pipeline"
+    assert steps["planner"].duration_ms >= 50
+    # The three agents that collect evidence start together, once the plan is there.
+    assert len({steps[name].started_ms for name in COLLECTING_STEPS}) == 1
+    assert steps["research"].started_ms >= steps["planner"].duration_ms
+    assert steps["evidence_pack"].result == {"evidence": answer.evidence}
+    [check] = steps["reasoning"].result["checks"]
+    assert (check.written.sentence, check.verdict) == ("Rohan has 5 commits.", Verdict.REPLACED)
+    assert check.shown == answer.statements
+
+
+async def test_model_stops_when_the_reader_leaves(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    connect: Callable[[OllamaClient], Connections],
+) -> None:
+    is_writing, has_stopped = asyncio.Event(), asyncio.Event()
+
+    async def write_without_an_end() -> AsyncIterator[str]:
+        try:
+            yield "["
+            is_writing.set()
+            await asyncio.sleep(60)
+        finally:
+            has_stopped.set()
+
+    scope = await resolve_access_scope(session, demo_users["Rohan"])
+    model = FakeOllama(plan("people", "Deploy Pipeline"), write_without_an_end())
+    async with model.connect() as ollama:
+
+        async def read() -> None:
+            async for _ in Answer().write(connect(ollama), scope, QUESTION):
+                pass
+
+        # The web server ends the request of a reader who has left in the same way.
+        async with anyio.create_task_group() as request:
+            request.start_soon(read)
+            await is_writing.wait()
+            request.cancel_scope.cancel()
+        async with asyncio.timeout(5):
+            await has_stopped.wait()

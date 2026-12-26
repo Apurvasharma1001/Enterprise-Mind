@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -14,6 +15,7 @@ from redis.asyncio import Redis
 from sqlalchemy import URL, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.agents.workflow import Connections
 from app.api.dependencies import (
     get_edit_session,
     get_event_producer,
@@ -41,8 +43,10 @@ from app.knowledge.graph_writer import (
     create_graph_driver,
 )
 from app.knowledge.vector_writer import ChunkIndex
+from app.llm.ollama_client import OllamaClient
 from app.main import create_app
 from app.retrieval.model_service_client import ModelServiceClient
+from app.retrieval.vector_search import ChunkSearch
 from scripts.seed_hierarchy import insert_hierarchy, read_hierarchy
 from tests.fake_model_service import FakeModelService
 from tests.github_replies import FakeGitHub
@@ -273,6 +277,27 @@ async def unreachable_graph() -> AsyncIterator[AsyncDriver]:
     """A knowledge graph whose server does not answer, and is not asked a second time."""
     async with AsyncGraphDatabase.driver(CLOSED_NEO4J_URI, max_transaction_retry_time=0) as graph:
         yield graph
+
+
+@pytest.fixture
+def connect(
+    session_factory: async_sessionmaker[AsyncSession], graph: AsyncDriver, chunk_index: ChunkIndex
+) -> Callable[[OllamaClient], Connections]:
+    """Return a function that connects the answer workflow to the test's data and to a model."""
+    one_at_a_time = asyncio.Lock()
+
+    @asynccontextmanager
+    async def create_session() -> AsyncIterator[AsyncSession]:
+        # The sessions of a test share one connection, which does one thing at a time.
+        await one_at_a_time.acquire()
+        async with session_factory() as session:
+            yield session
+        # After a failure the others wait until they are cancelled. Cancelling them in the middle
+        # of a query would break the connection.
+        one_at_a_time.release()
+
+    search = ChunkSearch(chunk_index.qdrant, chunk_index.model_service, chunk_index.collection)
+    return lambda ollama: Connections(create_session, graph, search, ollama)
 
 
 @pytest.fixture
