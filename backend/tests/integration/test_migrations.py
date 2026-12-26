@@ -33,6 +33,10 @@ TABLES = {
     "contributors",
     "contributor_files",
     "readme_checklist_items",
+    "chat_sessions",
+    "chat_messages",
+    "answer_citations",
+    "audit_log",
 }
 # Written against the schema of revision 0001, in which a supervisor has no department.
 INSERT_SUPERVISOR_WITH_TEAM = """

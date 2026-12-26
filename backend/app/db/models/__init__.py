@@ -1,6 +1,8 @@
 # Importing this package puts every table on Base.metadata, which Alembic and the tests compare
 # against the database.
+from app.db.models.audit_entry import AuditEntry
 from app.db.models.base import Base
+from app.db.models.chat import AnswerCitation, ChatMessage, ChatSession
 from app.db.models.contributor import ContributorFile, RepositoryContributor
 from app.db.models.dataset import Dataset, RepositoryDataset
 from app.db.models.github_activity import Issue, Milestone, Release
@@ -14,7 +16,11 @@ from app.db.models.technology import RepositoryTechnology, Technology
 from app.db.models.user import Role, User, UserCommitIdentity
 
 __all__ = [
+    "AnswerCitation",
+    "AuditEntry",
     "Base",
+    "ChatMessage",
+    "ChatSession",
     "ContributorFile",
     "Dataset",
     "Department",
