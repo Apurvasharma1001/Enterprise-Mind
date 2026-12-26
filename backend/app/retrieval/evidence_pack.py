@@ -21,6 +21,8 @@ class EvidenceItem:
     text: str
     # An address on GitHub, or the path of the project's page here.
     url: str
+    # Where a piece of a file is from, such as "app/login.py lines 20 to 34 of Auth Service".
+    place: str | None = None
 
 
 def put_asked_first[Fact](

@@ -4,7 +4,7 @@ from neo4j import AsyncDriver
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.planner import Plan, Topic
-from app.agents.wording import count_of, join_names
+from app.agents.wording import count_and_name, join_names
 from app.analysis.dataset_rules import DatasetKind
 from app.auth.access_scope import AccessScope
 from app.db.repositories.projects import get_project
@@ -38,29 +38,37 @@ async def collect_shared_items(
 def describe_shared_items(
     project: FoundProject, items: list[SharedItem], question: str
 ) -> list[EvidenceItem]:
-    """Write one sentence for each thing that a project shares, with one place that shows it."""
-    name = project.unique_name
-    page = link_project(project.project_id)
-    if not items:
-        text = f"No other project in your access scope uses a technology or a dataset of {name}."
-        return [EvidenceItem(text, page)]
+    """Sum up what a project shares, then give one place that shows it for each thing."""
     asked_first = put_asked_first(
         items,
         question,
         lambda item: " ".join([item.name, *(use.project_name for use in item.uses)]),
     )
-    dataset_count = sum(isinstance(item.category, DatasetKind) for item in items)
-    counts = [
-        count_of(dataset_count, "dataset"),
-        count_of(len(items) - dataset_count, "technology", "technologies"),
-    ]
-    total = (
-        f"{name} has {join_names(counts)} in common with other projects in your access scope,"
-        " going by their names."
+    total = EvidenceItem(
+        sum_up_shared_items(project.unique_name, items), link_project(project.project_id)
     )
-    return shorten_list(
-        EvidenceItem(total, page), [describe_shared_item(project, item) for item in asked_first]
-    )
+    return shorten_list(total, [describe_shared_item(project, item) for item in asked_first])
+
+
+def sum_up_shared_items(name: str, items: list[SharedItem]) -> str:
+    """Name the datasets and technologies that a project shares, and say if there is none."""
+    datasets = [item.name for item in items if isinstance(item.category, DatasetKind)]
+    technologies = [item.name for item in items if not isinstance(item.category, DatasetKind)]
+    shared = {("dataset", "datasets"): datasets, ("technology", "technologies"): technologies}
+    missing = [f"a {noun}" for (noun, _), names in shared.items() if not names]
+    counts = [count_and_name(names, *nouns) for nouns, names in shared.items() if names]
+    sentences = []
+    if missing:
+        # Without this sentence, the model answers that it is not known who else uses a dataset.
+        sentences.append(
+            f"No other project in your access scope uses {' or '.join(missing)} of {name}."
+        )
+    if counts:
+        sentences.append(
+            f"{name} has {join_names(counts)} in common with other projects in your access scope,"
+            " going by their names."
+        )
+    return " ".join(sentences)
 
 
 def describe_shared_item(project: FoundProject, item: SharedItem) -> EvidenceItem:

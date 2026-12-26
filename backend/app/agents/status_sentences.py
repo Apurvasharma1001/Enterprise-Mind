@@ -23,6 +23,8 @@ ACTIVITIES = {
     Activity.INACTIVE: f"is inactive, because it had no commit in {ACTIVE_PERIOD.days} days",
     Activity.UNKNOWN: "has no known commit, so nothing shows whether it is active",
 }
+# The Verification Agent looks for this, so that no answer gives an estimate as a fact (NFR-14).
+ESTIMATE_NOTE = "This is an estimate and not a measurement."
 SIGNALS = {
     SignalName.DECLARED_PROGRESS: "The people of {name} declare that {done}% of it is done.",
     SignalName.DECLARED_COMPLETED: "The people of {name} declare it completed.",
@@ -53,19 +55,19 @@ def describe_status(
 ) -> list[EvidenceItem]:
     """Tell whether a project is active and what its people declare, then how its repositories are.
 
-    The day of the last commit counts as the last update, not the day of the last push (D-50).
+    The last commit counts as the last change, not the last push (D-50).
     """
     name = project.unique_name
     page = link_project(project.project_id)
     text = f"{name} {ACTIVITIES[judge_activity(state, now)]}."
     if state.last_commit_at:
         days = count_of((now.date() - state.last_commit_at.date()).days, "day")
-        text += f" It was last updated on {state.last_commit_at:%Y-%m-%d}, {days} ago."
+        text += f" Its last change was the commit of {state.last_commit_at:%Y-%m-%d}, {days} ago."
     items = [EvidenceItem(text, page)]
     if state.declared_status is not ProjectStatus.COMPLETED:
         declared = state.declared_status.replace("_", " ")
         items.append(EvidenceItem(f"The people of {name} declare its status as {declared}.", page))
-    return items + describe_repositories(state, now)
+    return items + describe_repositories(project, state, now)
 
 
 def describe_completion(
@@ -86,7 +88,7 @@ def describe_completion(
         signals = [f"{signal.name} ({signal.percentage}%)" for signal in estimate.signals]
         text = (
             f"{name} is an estimated {percentages} complete, by these signals:"
-            f" {join_names(signals)}. This is an estimate and not a measurement."
+            f" {join_names(signals)}. {ESTIMATE_NOTE}"
         )
     counts = [
         SIGNALS[signal.name].format(name=name, done=signal.done, total=signal.total)
@@ -103,15 +105,17 @@ def describe_completion(
     return [
         *(EvidenceItem(sentence, page) for sentence in [text, *counts]),
         *not_done[:LISTED_FACTS],
-        *describe_repositories(state, now),
+        *describe_repositories(project, state, now),
     ]
 
 
-def describe_repositories(state: ProjectState, now: datetime) -> list[EvidenceItem]:
+def describe_repositories(
+    project: FoundProject, state: ProjectState, now: datetime
+) -> list[EvidenceItem]:
     """Describe the synced repositories, their open milestones and the issues planned for these."""
     synced = [fact for fact in state.repositories if fact.last_synced_at]
     return [
-        *(item for fact in synced for item in describe_repository(fact)),
+        *(item for fact in synced for item in describe_repository(project, fact)),
         *(describe_milestone(fact, now) for fact in state.milestones if fact.is_open),
         *(
             EvidenceItem(
@@ -124,18 +128,22 @@ def describe_repositories(state: ProjectState, now: datetime) -> list[EvidenceIt
     ]
 
 
-def describe_repository(fact: RepositoryFact) -> list[EvidenceItem]:
+def describe_repository(project: FoundProject, fact: RepositoryFact) -> list[EvidenceItem]:
     """Give the dates, the number of issues and the latest release of a repository."""
     name = fact.repository_name
-    dates = {
-        "last commit": fact.last_commit_at,
-        "last push": fact.pushed_at,
-        "last sync": fact.last_synced_at,
-    }
+    dates = {"last commit": fact.last_commit_at, "last sync": fact.last_synced_at}
     state = [
-        f"{name} is {'archived' if fact.is_archived else 'not archived'} on GitHub",
+        # Without the project's name, the model does not know whose repository this is.
+        f"{name}, a repository of {project.unique_name}, is"
+        f" {'archived' if fact.is_archived else 'not archived'} on GitHub",
         *(f"its {event} was on {date:%Y-%m-%d}" for event, date in dates.items() if date),
     ]
+    # The date alone would pass for the day of the last change (D-50).
+    push = (
+        f" Its last push was on {fact.pushed_at:%Y-%m-%d}, but a push can also bring older commits."
+        if fact.pushed_at
+        else ""
+    )
     issues = [
         count_of(fact.open_issues, "open issue"),
         count_of(fact.closed_issues, "closed issue"),
@@ -145,7 +153,7 @@ def describe_repository(fact: RepositoryFact) -> list[EvidenceItem]:
         published = f", published on {fact.released_at:%Y-%m-%d}" if fact.released_at else ""
         release = f"The latest release of {name} is {fact.latest_release}{published}."
     return [
-        EvidenceItem(f"{join_names(state)}.", link_repository(name)),
+        EvidenceItem(f"{join_names(state)}.{push}", link_repository(name)),
         EvidenceItem(f"{name} has {join_names(issues)}.", link_repository(name, "issues")),
         EvidenceItem(release, link_repository(name, "releases")),
     ]

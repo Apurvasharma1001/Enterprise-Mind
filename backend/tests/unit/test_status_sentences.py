@@ -39,8 +39,9 @@ STATE = ProjectState(
 )
 DESCRIBED_REPOSITORY = [
     EvidenceItem(
-        f"{NAME} is not archived on GitHub, its last commit was on 2026-07-09, its last push was"
-        " on 2026-12-23 and its last sync was on 2026-12-24.",
+        f"{NAME}, a repository of Smart Attendance, is not archived on GitHub, its last commit was"
+        " on 2026-07-09 and its last sync was on 2026-12-24. Its last push was on 2026-12-23, but a"
+        " push can also bring older commits.",
         GITHUB,
     ),
     EvidenceItem(f"{NAME} has 3 open issues and 5 closed issues.", f"{GITHUB}/issues"),
@@ -66,8 +67,8 @@ def list_texts(items: list[EvidenceItem]) -> list[str]:
 def test_status_says_whether_a_project_is_active_and_how_its_repositories_are() -> None:
     assert describe_status(PROJECT, STATE, NOW) == [
         EvidenceItem(
-            "Smart Attendance is inactive, because it had no commit in 90 days. It was last"
-            " updated on 2026-07-09, 168 days ago.",
+            "Smart Attendance is inactive, because it had no commit in 90 days. Its last change"
+            " was the commit of 2026-07-09, 168 days ago.",
             PAGE,
         ),
         EvidenceItem("The people of Smart Attendance declare its status as in progress.", PAGE),
@@ -75,13 +76,24 @@ def test_status_says_whether_a_project_is_active_and_how_its_repositories_are() 
     ]
 
 
-def test_active_project_was_updated_as_many_days_ago_as_the_calendar_says() -> None:
+def test_active_project_was_changed_as_many_days_ago_as_the_calendar_says() -> None:
     late_yesterday = datetime(2026, 12, 23, 23, tzinfo=UTC)
     state = replace(STATE, repositories=[replace(REPOSITORY, last_commit_at=late_yesterday)])
 
     assert describe_status(PROJECT, state, NOW)[0].text == (
-        "Smart Attendance is active, because it had a commit in the last 90 days. It was last"
-        " updated on 2026-12-23, 1 day ago."
+        "Smart Attendance is active, because it had a commit in the last 90 days. Its last change"
+        " was the commit of 2026-12-23, 1 day ago."
+    )
+
+
+def test_empty_repository_has_no_date_of_a_commit_or_a_push() -> None:
+    empty = replace(REPOSITORY, last_commit_at=None, pushed_at=None)
+
+    texts = list_texts(describe_status(PROJECT, replace(STATE, repositories=[empty]), NOW))
+
+    assert texts[2] == (
+        f"{NAME}, a repository of Smart Attendance, is not archived on GitHub and its last sync"
+        " was on 2026-12-24."
     )
 
 
@@ -90,7 +102,7 @@ def test_completed_project_says_only_once_what_its_people_declare() -> None:
 
     [first, second, *_] = list_texts(describe_status(PROJECT, state, NOW))
 
-    assert first.startswith("Smart Attendance is completed, as its people declare. It was last")
+    assert first.startswith("Smart Attendance is completed, as its people declare. Its last")
     assert second == DESCRIBED_REPOSITORY[0].text
 
 
@@ -206,7 +218,7 @@ def test_archived_repositories_make_an_archived_project() -> None:
     [project, _, repository, *_] = list_texts(describe_status(PROJECT, state, NOW))
 
     assert project.startswith("Smart Attendance is archived, because all its repositories are")
-    assert repository.startswith(f"{NAME} is archived on GitHub, its last commit was on")
+    assert repository.startswith(f"{NAME}, a repository of Smart Attendance, is archived on GitHub")
 
 
 def test_long_list_of_open_work_is_cut() -> None:

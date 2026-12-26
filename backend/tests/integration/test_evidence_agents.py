@@ -160,6 +160,7 @@ async def test_search_stays_within_the_project_that_the_question_names(
             "From app/login.py lines 8 to 9 of Payment Gateway:\n"
             "def log_in(email, password):\n    return create_token(email)",
             "https://github.com/technova/payment-gateway/blob/4f2a9c1/app/login.py?plain=1#L8-L9",
+            "app/login.py lines 8 to 9 of Payment Gateway",
         )
     ]
 
@@ -217,8 +218,8 @@ async def test_shared_items_say_who_else_uses_them_and_when_only_a_file_name_is_
     other_repository = "https://github.com/technova/payment-gateway/blob/4f2a9c1"
     assert items == [
         EvidenceItem(
-            "Deploy Pipeline has 1 dataset and 1 technology in common with other projects in your"
-            " access scope, going by their names.",
+            "Deploy Pipeline has 1 dataset (sales.csv) and 1 technology (FastAPI) in common with"
+            " other projects in your access scope, going by their names.",
             project_page,
         ),
         EvidenceItem(
@@ -240,7 +241,7 @@ async def test_project_that_shares_nothing_in_scope_says_only_that(
     [item] = await collect_as("Rohan", plan_for(Topic.SHARED), ["Deploy Pipeline"])
 
     assert item.text == (
-        "No other project in your access scope uses a technology or a dataset of Deploy Pipeline."
+        "No other project in your access scope uses a dataset or a technology of Deploy Pipeline."
     )
 
 

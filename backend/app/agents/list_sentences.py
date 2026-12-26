@@ -3,9 +3,16 @@
 Each list starts with a sentence that sums it up. What the question names comes next (D-61).
 """
 
+from collections.abc import Collection, Iterable
 from itertools import batched
 
-from app.agents.wording import count_of, join_names
+from app.agents.wording import (
+    NAMES_PER_SENTENCE,
+    count_and_name,
+    count_of,
+    join_first_names,
+    join_names,
+)
 from app.analysis.dataset_rules import DatasetKind
 from app.analysis.known_technologies import TechnologyCategory
 from app.retrieval.evidence import Evidence, link_project, link_repository
@@ -13,8 +20,8 @@ from app.retrieval.evidence_pack import EvidenceItem, put_asked_first, shorten_l
 from app.retrieval.project_facts import DatasetFact, FileFact, PersonFact, TechnologyFact
 from app.retrieval.project_names import FoundProject
 
-# How many names one sentence holds, such as the libraries in a manifest.
-NAMES_PER_SENTENCE = 25
+# How many people or datasets of each kind the first sentence names. Some projects have hundreds.
+NAMED_AT_FIRST = 10
 DATASET_ORIGINS = {
     DatasetKind.LOCAL_FILE: "a data file",
     DatasetKind.HUB: "from Hugging Face",
@@ -28,14 +35,18 @@ def describe_people(
     project: FoundProject, people: list[PersonFact], question: str
 ) -> list[EvidenceItem]:
     """List the declared members and the other authors of commits, marked as such (FR-35)."""
-    member_count = sum(person.is_declared_member for person in people)
-    counts = [
-        count_of(member_count, "declared member"),
-        count_of(len(people) - member_count, "other author"),
+    members = [person.name for person in people if person.is_declared_member]
+    others = [person.name for person in people if not person.is_declared_member]
+    groups = [
+        count_and_name(members, "declared member", "declared members", NAMED_AT_FIRST),
+        count_and_name(
+            others, "other author of commits", "other authors of commits", NAMED_AT_FIRST
+        ),
     ]
     total = (
         f"{project.unique_name} belongs to the team {project.team_name}. It has"
-        f" {count_of(len(people), 'person', 'people')}: {join_names(counts)} of commits."
+        f" {count_of(len(people), 'person', 'people')}: {join_names(groups)}."
+        f"{name_most_active(people)}"
     )
 
     def name_person(person: PersonFact) -> str:
@@ -51,6 +62,17 @@ def describe_people(
             for person in put_asked_first(people, question, name_person)
         ],
     )
+
+
+def name_most_active(people: list[PersonFact]) -> str:
+    """Say who has the most commits, because the model does not notice when two have the same."""
+    most = max((person.commit_count for person in people), default=0)
+    names = [person.name for person in people if person.commit_count == most]
+    if most == 0:
+        return ""
+    if len(names) == 1:
+        return f" {names[0]} has the most commits: {most}."
+    return f" {join_first_names(names, NAMED_AT_FIRST)} have the most commits: {most} each."
 
 
 def describe_person(project: FoundProject, person: PersonFact) -> EvidenceItem:
@@ -75,22 +97,21 @@ def describe_technologies(
     """Sum up what a project uses, then list it with its versions for each manifest (FR-34)."""
     name = project.unique_name
     page = link_project(project.project_id)
-    names_in: dict[Evidence, list[str]] = {}
+    facts_in: dict[Evidence, list[TechnologyFact]] = {}
     for fact in put_asked_first(
         technologies, question, lambda fact: f"{fact.name} {fact.evidence.repository_name}"
     ):
-        with_version = f"{fact.name} {fact.version}" if fact.version else fact.name
-        names_in.setdefault(fact.evidence, []).append(with_version)
+        facts_in.setdefault(fact.evidence, []).append(fact)
     entries = [
         EvidenceItem(
             f"{name} uses, according to {evidence.place} of {evidence.repository_name}:"
-            f" {', '.join(names)}.",
+            f" {list_by_category(facts)}.",
             evidence.url,
         )
-        for evidence, all_names in names_in.items()
-        for names in batched(all_names, NAMES_PER_SENTENCE)
+        for evidence, all_facts in facts_in.items()
+        for facts in batched(all_facts, NAMES_PER_SENTENCE)
     ]
-    if not any(evidence.path for evidence in names_in):
+    if not any(evidence.path for evidence in facts_in):
         text = (
             f"It is not known which libraries {name} uses, because it has no dependency manifest."
         )
@@ -106,8 +127,23 @@ def sum_up_technologies(name: str, technologies: list[TechnologyFact]) -> str:
         if names and category is TechnologyCategory.LIBRARY:
             parts.append(count_of(len(names), "library", "libraries"))
         elif names:
-            parts.append(f"the {category}{'' if len(names) == 1 else 's'} {join_names(names)}")
+            parts.append(name_category(category, names))
     return f"{name} uses {'; '.join(parts) or 'no known technology'}."
+
+
+def list_by_category(facts: Iterable[TechnologyFact]) -> str:
+    """Name technologies with their versions, those of one category together."""
+    names_of: dict[TechnologyCategory, list[str]] = {}
+    for fact in facts:
+        with_version = f"{fact.name} {fact.version}" if fact.version else fact.name
+        names_of.setdefault(fact.category, []).append(with_version)
+    return "; ".join(name_category(category, names) for category, names in names_of.items())
+
+
+def name_category(category: TechnologyCategory, names: list[str]) -> str:
+    """Put the category before its names: "the languages CSS and TypeScript"."""
+    plural = "libraries" if category is TechnologyCategory.LIBRARY else f"{category}s"
+    return f"the {category if len(names) == 1 else plural} {join_names(names)}"
 
 
 def describe_datasets(
@@ -134,9 +170,21 @@ def describe_datasets(
         for (dataset_name, kind, repository_name), all_places in places_of.items()
         for places in batched(all_places, NAMES_PER_SENTENCE)
     ]
-    dataset_count = len({(fact.name, fact.kind) for fact in datasets})
-    total = f"{name} uses {count_of(dataset_count, 'dataset')}."
+    found = dict.fromkeys((dataset_name, kind) for dataset_name, kind, _ in places_of)
+    total = f"{name} uses {count_of(len(found), 'dataset')}: {name_by_origin(found)}."
     return shorten_list(EvidenceItem(total, page), entries)
+
+
+def name_by_origin(datasets: Collection[tuple[str, DatasetKind]]) -> str:
+    """Name datasets by where they are from: "2 data files (a and b) and 1 from Kaggle (c)"."""
+    groups = []
+    for kind, origin in DATASET_ORIGINS.items():
+        names = [name for name, its_kind in datasets if its_kind is kind]
+        is_file = kind is DatasetKind.LOCAL_FILE
+        nouns = ("data file", "data files") if is_file else (origin, origin)
+        if names:
+            groups.append(count_and_name(names, *nouns, NAMED_AT_FIRST))
+    return join_names(groups)
 
 
 def describe_files(
@@ -151,6 +199,9 @@ def describe_files(
     kind = f"{language} file" if language else "file"
     where = f" in folders called {folder}" if folder else ""
     total = f"{name} has {count_of(len(files), kind)}{where}."
+    if language and not files:
+        # What was looked for may be neither, such as "image".
+        total = f"{name} has no file{where} with the language or the ending {language}."
     paths_in: dict[tuple[str, str], list[str]] = {}
     for fact in put_asked_first(
         files, question, lambda fact: f"{fact.evidence.repository_name} {fact.evidence.place}"

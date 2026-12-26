@@ -48,4 +48,5 @@ def describe_chunk(found: FoundChunk, project_name: str) -> EvidenceItem:
     evidence = Evidence(
         found.repository_name, found.commit_sha, chunk.path, chunk.start_line, chunk.end_line
     )
-    return EvidenceItem(f"From {evidence.place} of {project_name}:\n{chunk.text}", evidence.url)
+    place = f"{evidence.place} of {project_name}"
+    return EvidenceItem(f"From {place}:\n{chunk.text}", evidence.url, place)

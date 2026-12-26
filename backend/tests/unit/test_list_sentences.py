@@ -46,8 +46,9 @@ def file_at(path: str, repository_name: str = SHOP) -> FileFact:
 def test_people_are_counted_and_marked_as_members_or_as_authors_of_commits() -> None:
     assert describe_people(PROJECT, [VIKRAM, PRIYA, ARJUN], QUESTION) == [
         EvidenceItem(
-            "Web Shop belongs to the team Payments. It has 3 people: 2 declared members and 1"
-            " other author of commits.",
+            "Web Shop belongs to the team Payments. It has 3 people: 2 declared members (Vikram"
+            " Singh and Priya Nair) and 1 other author of commits (Arjun Mehta). Vikram Singh has"
+            " the most commits: 9.",
             PAGE,
         ),
         EvidenceItem(
@@ -67,12 +68,26 @@ def test_people_are_counted_and_marked_as_members_or_as_authors_of_commits() -> 
     ]
 
 
+def test_all_who_have_the_most_commits_are_named_and_nobody_without_a_commit() -> None:
+    octo, mona = author("Octo Cat", SHOP), author("Mona Lisa", SHOP)
+    many = [author(f"Author {number}", SHOP) for number in range(12)]
+
+    [two, *_] = list_texts(describe_people(PROJECT, [octo, ARJUN, mona], QUESTION))
+    [twelve, *_] = list_texts(describe_people(PROJECT, many, QUESTION))
+    [nobody, *_] = list_texts(describe_people(PROJECT, [PRIYA], QUESTION))
+
+    assert two.endswith(" Octo Cat and Mona Lisa have the most commits: 2 each.")
+    assert "Author 8, Author 9 and 2 more have the most commits: 2 each." in twelve
+    assert nobody.endswith("1 declared member (Priya Nair) and no other author of commits.")
+
+
 def test_person_in_the_question_is_listed_however_many_others_there_are() -> None:
     others = [author(f"Author {number}", SHOP) for number in range(39)]
 
     items = describe_people(PROJECT, [*others, author("Octo Cat", SHOP)], "Did Octo Cat commit?")
 
-    assert items[0].text.endswith("40 other authors of commits. Only some of them are listed here.")
+    assert "40 other authors of commits (" in items[0].text
+    assert items[0].text.endswith(" Only some of them are listed here.")
     assert items[1].text.startswith("Octo Cat is not a declared member")
     assert len(items) == 16
 
@@ -87,7 +102,7 @@ def test_members_stay_in_the_list_when_the_question_names_a_repository() -> None
     assert texts[2].startswith("Octo Cat")
 
 
-def test_technologies_are_summed_up_and_then_listed_by_the_file_that_names_them() -> None:
+def test_technologies_are_summed_up_and_then_listed_by_file_and_category() -> None:
     technologies = [
         TechnologyFact(
             "PostgreSQL", TechnologyCategory.DATABASE, "16", Evidence(SHOP, "4f2", "compose.yml")
@@ -108,17 +123,17 @@ def test_technologies_are_summed_up_and_then_listed_by_the_file_that_names_them(
             PAGE,
         ),
         EvidenceItem(
-            "Web Shop uses, according to compose.yml of technova/shop: PostgreSQL 16.",
+            "Web Shop uses, according to compose.yml of technova/shop: the database PostgreSQL 16.",
             f"{SHOP_FILES}/compose.yml",
         ),
         EvidenceItem(
-            "Web Shop uses, according to package.json of technova/shop: Express ^5.1, pg, ioredis"
-            " ^5.6.",
+            "Web Shop uses, according to package.json of technova/shop: the framework Express"
+            " ^5.1; the libraries pg and ioredis ^5.6.",
             f"{SHOP_FILES}/package.json",
         ),
         EvidenceItem(
-            "Web Shop uses, according to GitHub's language statistics of technova/shop: CSS,"
-            " TypeScript.",
+            "Web Shop uses, according to GitHub's language statistics of technova/shop: the"
+            " languages CSS and TypeScript.",
             "https://github.com/technova/shop",
         ),
     ]
@@ -145,15 +160,15 @@ def test_library_in_the_question_is_listed_first_out_of_many_manifests() -> None
     texts = list_texts(describe_technologies(PROJECT, technologies, "Do we use underscore?"))
 
     assert texts[0] == "Web Shop uses 41 libraries. Only some of them are listed here."
-    assert texts[1].endswith("demo/package.json of technova/shop: underscore ^1.13.")
+    assert texts[1].endswith("demo/package.json of technova/shop: the library underscore ^1.13.")
 
 
 def test_long_manifest_is_split_into_several_items() -> None:
-    technologies = [library(f"lib{number}") for number in range(60)]
+    technologies = [library(f"left-pad-{number}") for number in range(60)]
 
     _, *entries = describe_technologies(PROJECT, technologies, QUESTION)
 
-    assert [item.text.count("lib") for item in entries] == [25, 25, 10]
+    assert [item.text.count("left-pad") for item in entries] == [25, 25, 10]
 
 
 def test_datasets_name_every_place_and_link_to_the_first() -> None:
@@ -166,7 +181,10 @@ def test_datasets_name_every_place_and_link_to_the_first() -> None:
     ]
 
     assert describe_datasets(PROJECT, datasets, QUESTION) == [
-        EvidenceItem("Web Shop uses 2 datasets.", PAGE),
+        EvidenceItem(
+            "Web Shop uses 2 datasets: 1 data file (crops.csv) and 1 from Kaggle (owner/crops).",
+            PAGE,
+        ),
         EvidenceItem(
             "Web Shop uses the dataset crops.csv (a data file), according to train.py line 14 of"
             " technova/shop.",
@@ -183,6 +201,20 @@ def test_datasets_name_every_place_and_link_to_the_first() -> None:
             "https://github.com/technova/portal/blob/9c1/data/crops.csv.dvc",
         ),
     ]
+
+
+def test_first_sentence_names_ten_datasets_of_a_kind_and_first_those_in_the_question() -> None:
+    datasets = [
+        DatasetFact(name, DatasetKind.LOCAL_FILE, Evidence(SHOP, "4f2", "load.py", 3))
+        for name in [*"abcdefghijk", "stock.csv"]
+    ]
+
+    summary, *_ = describe_datasets(PROJECT, datasets, "Does the web shop use its stock file?")
+
+    assert summary.text == (
+        "Web Shop uses 12 datasets: 12 data files (stock.csv, a, b, c, d, e, f, g, h, i and 2"
+        " more)."
+    )
 
 
 def test_project_without_a_dataset_says_only_what_its_files_show() -> None:
@@ -223,9 +255,13 @@ def test_files_are_counted_and_listed_by_folder_with_a_link_to_the_folder() -> N
     ("language", "folder", "total"),
     [
         (None, None, "Web Shop has 0 files."),
-        ("Go", None, "Web Shop has 0 Go files."),
+        ("Go", None, "Web Shop has no file with the language or the ending Go."),
         (None, "tests", "Web Shop has 0 files in folders called tests."),
-        ("Go", "tests", "Web Shop has 0 Go files in folders called tests."),
+        (
+            "Go",
+            "tests",
+            "Web Shop has no file in folders called tests with the language or the ending Go.",
+        ),
     ],
 )
 def test_total_of_files_names_what_was_asked_for(

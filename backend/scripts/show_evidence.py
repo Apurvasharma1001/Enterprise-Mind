@@ -27,12 +27,13 @@ from scripts.show_plan import describe_plan
 FAILURES = (*SEARCH_FAILURES, LanguageModelFailed, DriverError, Neo4jError)
 
 
-def describe_pack(pack: dict[str, EvidenceItem]) -> list[str]:
+def describe_items(evidence: dict[str, EvidenceItem]) -> list[str]:
     """Write each item with its number and its link. Of a piece of a file, only the place shows."""
-    lines = [f"Evidence: {len(pack)}"]
-    for number, item in pack.items():
-        lines += [f"{number}. {item.text.partition('\n')[0]}", f"    {item.url}"]
-    return lines
+    return [
+        line
+        for number, item in evidence.items()
+        for line in (f"{number}. {item.place or item.text}", f"    {item.url}")
+    ]
 
 
 async def show_evidence(settings: Settings, email: str, question: str) -> None:
@@ -58,7 +59,8 @@ async def show_evidence(settings: Settings, email: str, question: str) -> None:
     finally:
         await engine.dispose()
     pack = build_evidence_pack([*facts, *shared_items, passages])
-    print("\n".join([*describe_plan(plan, projects), *describe_pack(pack)]))
+    lines = [*describe_plan(plan, projects), f"Evidence: {len(pack)}", *describe_items(pack)]
+    print("\n".join(lines))
 
 
 def main() -> None:
