@@ -228,4 +228,13 @@ uv run python -m scripts.measure_planner meera.krishnan@technova.test ../evaluat
 
 It prints the share of right plans, the time that a plan takes, and the first mistake of each wrong one.
 
+Three agents then collect the evidence for an answer (SRS D-61). One reads facts from PostgreSQL, one searches the code and the documents, and one asks the knowledge graph what projects share. This prints the plan of a question and its evidence:
+
+```bash
+uv run python -m scripts.show_evidence rohan.das@technova.test "How does login work in the auth service?"
+uv run python -m scripts.show_evidence nisha.kapoor@technova.test "Is any other team using the same dataset as Crop Prediction?"
+```
+
+Each piece of evidence has a number, which the answer will cite, and a link to what shows it: a page on GitHub, or the project's page, such as `/projects/5`, which comes with the web interface. Facts are full sentences. Of a piece of a file, only the place is printed. The second question finds a dataset that the ML Pipeline uses too. Asked by karan.malhotra@technova.test, it finds none, because the ML Pipeline belongs to another team than Karan's.
+
 The backend's integration tests need PostgreSQL, Redis, Kafka and Qdrant running, and also `neo4j-test`, a small Neo4j of their own. Neo4j Community has a single database and the tests start with an empty graph, so in the main Neo4j they would delete the knowledge graph. `neo4j-test` keeps its data in memory, uses up to 0.8 GB, and stops with `docker compose --profile tests stop neo4j-test`. The tests rebuild their own database, `enterprisemind_test`, on every run and never touch the main one. In Redis they use database 15 and empty it, so a running server's refresh tokens in database 0 are kept. In Qdrant they use a collection of their own, `chunks_test`, with made-up vectors and scores, so they need neither the model service nor the GPU. Pub/sub channels are shared by every Redis database, so the tests announce sync status changes on channels with random names. The cloner, git history, file inventory, repository analysis, sync-worker, analysis-worker and index-worker tests run git against repositories they create in a temporary folder, and the tests that need GitHub get prepared replies instead; no test calls GitHub.

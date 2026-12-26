@@ -108,17 +108,20 @@ enterprisemind/
         project_names.py        the projects that a name means, also with a typing mistake (D-60)
         project_facts.py        a project's state, people, technologies, datasets and files
         project_estimates.py    from the state: active or not, and the range of completion
-        evidence.py             where on GitHub a fact can be checked
+        evidence.py             where a fact can be checked: on GitHub, or on the project's page
         cypher_templates.py     the queries around a project, only through what the user may see
         project_graph.py        what surrounds a project, and what it shares with other projects
         model_service_client.py  vectors for texts, and the reranker's scores for passages
-        evidence_pack.py
+        evidence_pack.py        the evidence for a question, shortened and numbered E1 to En (D-61)
       agents/
         state.py                workflow state (TypedDict / dataclass)
         planner.py              a question's topics, its project and what to look for (D-60)
-        structured_data.py
-        research.py
-        knowledge_graph.py
+        structured_data.py      the facts that a plan asks for, from PostgreSQL (D-61)
+        status_sentences.py     status and completion in full sentences, each with its link
+        list_sentences.py       people, technologies, datasets and files in full sentences
+        wording.py              "1 commit" or "3 commits", "a, b and c"
+        research.py             pieces of code and documents that fit what a plan looks for
+        knowledge_graph.py      what a project shares with others in scope, from Neo4j
         memory.py
         reasoning.py
         verification.py
@@ -159,6 +162,7 @@ enterprisemind/
       ask_model.py
       show_plan.py
       measure_planner.py
+      show_evidence.py
   data/
     seed/
       hierarchy.toml            demo organization for seed_hierarchy
@@ -231,6 +235,7 @@ cd backend && uv run python -m scripts.measure_search meera.krishnan@technova.te
 cd backend && uv run python -m scripts.ask_model "Say hello in five words."   send the language model one sentence
 cd backend && uv run python -m scripts.show_plan rohan.das@technova.test "Who works on the auth service?"   print how a question is planned
 cd backend && uv run python -m scripts.measure_planner meera.krishnan@technova.test ../evaluation/benchmark/planner_questions.jsonl   measure the Planner
+cd backend && uv run python -m scripts.show_evidence rohan.das@technova.test "How does login work?"   print the evidence for a question
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```
