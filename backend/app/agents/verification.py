@@ -2,7 +2,7 @@
 
 import re
 
-from app.agents.state import Statement
+from app.agents.state import CheckedStatement, Statement, Verdict
 from app.agents.status_sentences import ESTIMATE_NOTE
 from app.retrieval.evidence_pack import EvidenceItem
 from app.retrieval.project_names import has_name, split_words
@@ -34,14 +34,14 @@ QUOTED_SOURCES = 5
 
 def check_statement(
     statement: Statement, evidence: dict[str, EvidenceItem], question: str
-) -> list[Statement]:
-    """Return a statement that its sources show, or else what the sources say themselves.
+) -> CheckedStatement:
+    """Let a statement through that its sources show, or else let the sources speak themselves.
 
-    A statement without a source only says that something is missing, so nothing is returned.
+    A statement without a source only says that something is missing, so nothing is shown for it.
     """
     sources = [number for number in dict.fromkeys(statement.sources) if number in evidence]
     if not sources:
-        return []
+        return CheckedStatement(written=statement, verdict=Verdict.NO_SOURCE, shown=[])
     sentence = statement.sentence
     sources = add_closest_item(sentence, sources, evidence)
     sources_text = " ".join(evidence[number].text for number in sources)
@@ -49,8 +49,10 @@ def check_statement(
     if is_shown(sentence, sources_text) and are_names_known(
         sentence, question, sources_text, evidence_text
     ):
-        return [Statement(sentence=sentence, sources=sources)]
-    return [quote_item(number, evidence[number]) for number in sources[:QUOTED_SOURCES]]
+        shown = [Statement(sentence=sentence, sources=sources)]
+        return CheckedStatement(written=statement, verdict=Verdict.CONFIRMED, shown=shown)
+    shown = [quote_item(number, evidence[number]) for number in sources[:QUOTED_SOURCES]]
+    return CheckedStatement(written=statement, verdict=Verdict.REPLACED, shown=shown)
 
 
 def add_closest_item(

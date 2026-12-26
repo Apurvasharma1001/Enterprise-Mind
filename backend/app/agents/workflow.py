@@ -21,7 +21,7 @@ from app.agents.knowledge_graph import collect_shared_items
 from app.agents.planner import Topic, find_planned_projects, plan_question
 from app.agents.reasoning import write_statements
 from app.agents.research import collect_passages
-from app.agents.state import AnswerState, Statement
+from app.agents.state import AnswerState, CheckedStatement, Statement, Verdict
 from app.agents.structured_data import collect_facts
 from app.agents.verification import check_statement, quote_item
 from app.llm.ollama_client import OllamaClient
@@ -111,10 +111,10 @@ async def write_answer(state: AnswerState, runtime: Runtime[Connections]) -> Ans
     """Send each statement as soon as it is written and checked; none means no answer."""
     evidence = state["evidence"]
     statements: list[Statement] = []
-    rest_is_missing = False
+    checks: list[CheckedStatement] = []
 
-    def send(checked: list[Statement]) -> None:
-        for statement in checked:
+    def send(shown: list[Statement]) -> None:
+        for statement in shown:
             if statement not in statements:
                 statements.append(statement)
                 runtime.stream_writer(statement)
@@ -126,12 +126,12 @@ async def write_answer(state: AnswerState, runtime: Runtime[Connections]) -> Ans
         async for statement in write_statements(
             runtime.context.ollama, state["question"], evidence
         ):
-            checked = check_statement(statement, evidence, state["question"])
-            rest_is_missing = rest_is_missing or not checked
-            send(checked)
-    if statements and rest_is_missing:
+            check = check_statement(statement, evidence, state["question"])
+            checks.append(check)
+            send(check.shown)
+    if statements and any(check.verdict is Verdict.NO_SOURCE for check in checks):
         send([Statement(sentence=REST_IS_MISSING, sources=[])])
-    return {"statements": statements}
+    return {"checks": checks, "statements": statements}
 
 
 def choose_after_answer(state: AnswerState) -> str:

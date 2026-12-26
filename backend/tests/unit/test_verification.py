@@ -1,6 +1,6 @@
 import pytest
 
-from app.agents.state import Statement
+from app.agents.state import Statement, Verdict
 from app.agents.status_sentences import ESTIMATE_NOTE
 from app.agents.verification import check_statement
 from app.retrieval.evidence_pack import EvidenceItem
@@ -30,7 +30,7 @@ QUESTION = "How far are Web Shop and the till service?"
 
 def check(sentence: str, *sources: str) -> list[Statement]:
     statement = Statement(sentence=sentence, sources=list(sources))
-    return check_statement(statement, EVIDENCE, QUESTION)
+    return check_statement(statement, EVIDENCE, QUESTION).shown
 
 
 @pytest.mark.parametrize(
@@ -97,6 +97,24 @@ def test_statement_without_a_known_source_is_left_out() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("sentence", "source", "verdict"),
+    [
+        ("Web Shop has closed 4 of its 6 issues.", "E1", Verdict.CONFIRMED),
+        ("Web Shop has closed 5 of its 6 issues.", "E1", Verdict.REPLACED),
+        ("It is not known who pays for Web Shop.", "none", Verdict.NO_SOURCE),
+    ],
+)
+def test_check_keeps_what_the_model_wrote_and_says_what_it_decided(
+    sentence: str, source: str, verdict: Verdict
+) -> None:
+    written = Statement(sentence=sentence, sources=[source])
+
+    checked = check_statement(written, EVIDENCE, QUESTION)
+
+    assert (checked.written, checked.verdict) == (written, verdict)
+
+
 def test_item_that_is_closest_to_a_statement_is_added_to_its_sources() -> None:
     sentence = "Web Shop needs Redis 7.4.12 and listens on 8000."
 
@@ -113,7 +131,9 @@ def test_statement_about_a_long_list_gives_way_to_the_first_of_its_sources_only(
     evidence = {f"E{n}": EvidenceItem(f"Author {n} has a commit.", "/") for n in range(1, 17)}
     statement = Statement(sentence="There are 99 authors.", sources=list(evidence))
 
-    assert [quoted.sources for quoted in check_statement(statement, evidence, QUESTION)] == [
+    shown = check_statement(statement, evidence, QUESTION).shown
+
+    assert [quoted.sources for quoted in shown] == [
         ["E1"],
         ["E2"],
         ["E3"],
