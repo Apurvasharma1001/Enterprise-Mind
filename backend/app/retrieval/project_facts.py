@@ -24,6 +24,7 @@ from app.retrieval.sql_templates import (
     FILES,
     MILESTONES,
     PEOPLE,
+    PLANNED_ISSUES,
     REPOSITORY_STATES,
     TECHNOLOGIES,
 )
@@ -56,6 +57,16 @@ class MilestoneFact:
 
 
 @dataclass(frozen=True)
+class PlannedIssueFact:
+    """An open issue of an open milestone."""
+
+    repository_name: str
+    milestone: str
+    number: int
+    title: str
+
+
+@dataclass(frozen=True)
 class ChecklistFact:
     text: str
     is_done: bool
@@ -72,6 +83,7 @@ class ProjectState:
     repositories: list[RepositoryFact]
     milestones: list[MilestoneFact]
     checklist_items: list[ChecklistFact]
+    planned_issues: list[PlannedIssueFact]
 
     @property
     def last_commit_at(self) -> datetime | None:
@@ -127,6 +139,7 @@ async def read_project_state(
     repositories = await read_rows(session, scope, REPOSITORY_STATES, project_id=project_id)
     milestones = await read_rows(session, scope, MILESTONES, project_id=project_id)
     checklist_items = await read_rows(session, scope, CHECKLIST_ITEMS, project_id=project_id)
+    planned_issues = await read_rows(session, scope, PLANNED_ISSUES, project_id=project_id)
     return ProjectState(
         project_name=project.name,
         declared_status=project.declared_status,
@@ -137,6 +150,7 @@ async def read_project_state(
             ChecklistFact(row["text"], row["is_done"], read_evidence(row))
             for row in checklist_items
         ],
+        planned_issues=[PlannedIssueFact(**row) for row in planned_issues],
     )
 
 

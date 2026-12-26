@@ -71,6 +71,7 @@ def project_state(
         repositories=list(repositories),
         milestones=milestones or [],
         checklist_items=checklist_items or [],
+        planned_issues=[],
     )
 
 

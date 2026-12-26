@@ -74,6 +74,17 @@ JOIN milestones m ON m.repository_id = r.id
 ORDER BY r.repository_name, m.due_on, m.title
 """
 
+# The work that is planned. Other open issues of a public repository are mostly questions of its
+# users, so these are only counted.
+PLANNED_ISSUES = f"""{PROJECT_IN_SCOPE}
+SELECT r.repository_name, m.title AS milestone, i.number, i.title
+FROM repository r
+JOIN milestones m ON m.repository_id = r.id AND m.state = 'open'
+JOIN issues i ON i.repository_id = r.id AND i.milestone = m.title AND i.state = 'open'
+WHERE NOT i.is_pull_request
+ORDER BY r.repository_name, m.due_on, m.title, i.number
+"""
+
 CHECKLIST_ITEMS = f"""{PROJECT_IN_SCOPE}
 SELECT r.repository_name, r.revision, c.path, c.line, c.text, c.is_done
 FROM repository r

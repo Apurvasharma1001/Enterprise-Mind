@@ -39,6 +39,7 @@ from app.retrieval.project_facts import (
     DatasetFact,
     MilestoneFact,
     PersonFact,
+    PlannedIssueFact,
     RepositoryFact,
     TechnologyFact,
     list_datasets,
@@ -212,6 +213,35 @@ async def test_state_lists_the_milestones_and_the_checklist_items_with_their_lin
     assert state.checklist_items == [
         ChecklistFact("Idempotency keys", False, Evidence(name, SYNCED_SHA, "README.md", 26))
     ]
+
+
+async def test_state_lists_the_open_issues_of_open_milestones_and_no_other_ones(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    synced_projects: dict[str, Project],
+    linked_repositories: dict[str, Repository],
+) -> None:
+    repository = linked_repositories["Payment Gateway"]
+    milestones = [
+        GitHubMilestone("v1.1", "open", 1, 1, WINTER),
+        GitHubMilestone("v1.0", "closed", 1, 0, AUTUMN),
+    ]
+    await replace_milestones(session, repository.id, milestones)
+    issues = [
+        GitHubIssue(1, False, "Left over from v1.0", "open", AUTUMN, None, "v1.0"),
+        GitHubIssue(2, False, "Refund a payment", "closed", AUTUMN, WINTER, "v1.1"),
+        GitHubIssue(3, True, "Add a retry", "open", WINTER, None, "v1.1"),
+        GitHubIssue(4, False, "Retry callbacks", "open", WINTER, None, "v1.1"),
+        GitHubIssue(5, False, "How do I install this?", "open", WINTER, None, None),
+    ]
+    await replace_issues(session, repository.id, issues)
+    vikram_scope = await scope_of(session, demo_users["Vikram"])
+
+    state = await read_project_state(session, vikram_scope, synced_projects["Payment Gateway"].id)
+
+    assert state is not None
+    name = "technova/payment-gateway"
+    assert state.planned_issues == [PlannedIssueFact(name, "v1.1", 4, "Retry callbacks")]
 
 
 async def test_state_shows_a_repository_that_is_not_synced_yet(

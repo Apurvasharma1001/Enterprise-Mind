@@ -30,6 +30,7 @@ STATE = ProjectState(
         ),
         ChecklistFact("Tell visitors apart", False, Evidence(NAME, "af9e4a4", "README.md", 86)),
     ],
+    planned_issues=[],
 )
 
 
