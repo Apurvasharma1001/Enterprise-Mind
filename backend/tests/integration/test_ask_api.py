@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.fixed_replies import NOT_IN_SCOPE
-from app.agents.workflow import Connections
+from app.agents.workflow import COLLECTING_STEPS, Connections
 from app.analysis.chunker import Chunk, ChunkKind
 from app.api.ask import (
     FAILED_EVENT,
@@ -37,6 +37,7 @@ from app.db.models import (
     ChatMessage,
     Project,
     Repository,
+    Role,
     Team,
     User,
 )
@@ -347,12 +348,88 @@ async def test_question_is_logged_and_the_person_told_if_a_service_does_not_answ
         }[service]
         headers = auth_header(demo_users["Rohan"])
         response = await client.post("/api/ask", json={"question": QUESTION}, headers=headers)
+    trace = await client.get(f"/api/ask/{read_message_id(response)}/trace", headers=headers)
     await session.rollback()
 
     assert read_events(response)[1:] == [(FAILED_EVENT, {"detail": NOT_FINISHED})]
+    assert trace.status_code == 404
     assert (await session.scalars(select(AuditEntry))).one().question == QUESTION
     message = (await session.scalars(select(ChatMessage))).one()
     assert (message.statements, message.trace) == (None, None)
+
+
+async def test_person_can_read_what_each_step_of_their_answer_did(
+    ask_as: AskAs, client: AsyncClient, demo_users: dict[str, User], auth_header: AuthHeader
+) -> None:
+    message_id = read_message_id(await ask_as("Rohan", PLAN, ANSWER))
+
+    response = await client.get(
+        f"/api/ask/{message_id}/trace", headers=auth_header(demo_users["Rohan"])
+    )
+
+    assert response.status_code == 200
+    steps = {step["name"]: step for step in response.json()}
+    assert [name for name in steps if name not in COLLECTING_STEPS] == [
+        "planner",
+        "evidence_pack",
+        "reasoning",
+    ]
+    assert steps["planner"]["result"]["plan"]["topics"] == ["people"]
+    assert steps["evidence_pack"]["result"]["evidence"]["E2"]["text"].startswith("Rohan Das")
+    assert steps["reasoning"]["result"]["checks"] == [
+        {
+            "written": ROHAN_IS_A_MEMBER.model_dump(),
+            "verdict": "confirmed",
+            "shown": [ROHAN_IS_A_MEMBER.model_dump()],
+        }
+    ]
+    assert all(step["started_ms"] >= 0 and step["duration_ms"] >= 0 for step in steps.values())
+
+
+async def test_nobody_else_can_read_the_steps_of_an_answer(
+    ask_as: AskAs, client: AsyncClient, demo_users: dict[str, User], auth_header: AuthHeader
+) -> None:
+    message_id = read_message_id(await ask_as("Rohan", PLAN, ANSWER))
+
+    for first_name in ("Kavya", "Meera"):
+        response = await client.get(
+            f"/api/ask/{message_id}/trace", headers=auth_header(demo_users[first_name])
+        )
+
+        assert (response.status_code, response.json()) == (404, {"detail": "Answer not found"})
+
+
+async def test_supervisor_with_two_teams_loses_old_answers_together_with_a_team(
+    ask_as: AskAs,
+    client: AsyncClient,
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    demo_teams: dict[str, Team],
+    auth_header: AuthHeader,
+) -> None:
+    kavya = demo_users["Kavya"]
+    url = f"/api/ask/{read_message_id(await ask_as('Kavya', PLAN, ANSWER))}/trace"
+    with_both_teams = await client.get(url, headers=auth_header(kavya))
+    successor = User(
+        email="new.supervisor@technova.test",
+        full_name="New Supervisor",
+        role=Role.SUPERVISOR,
+        department_id=kavya.department_id,
+    )
+    session.add(successor)
+    await session.flush()
+    demo_teams["Payments"].supervisor_id = successor.id
+    await session.flush()
+
+    with_one_team = await client.get(url, headers=auth_header(kavya))
+    asked_now = read_message_id(await ask_as("Kavya", PLAN, ANSWER))
+    demo_teams["Payments"].supervisor_id = kavya.id
+    await session.flush()
+    new_answer = await client.get(f"/api/ask/{asked_now}/trace", headers=auth_header(kavya))
+
+    assert [with_both_teams.status_code, with_one_team.status_code] == [200, 404]
+    # This one was asked with a single team, and Kavya supervises both again.
+    assert new_answer.status_code == 200
 
 
 @pytest.mark.parametrize("question", ["", "   ", "x" * (QUESTION_MAX_LENGTH + 1), "Who\0?"])
@@ -360,5 +437,8 @@ async def test_question_without_text_or_too_long_is_refused(ask_as: AskAs, quest
     assert (await ask_as("Rohan", question=question)).status_code == 422
 
 
-async def test_only_a_signed_in_person_can_ask(client: AsyncClient) -> None:
-    assert (await client.post("/api/ask", json={"question": QUESTION})).status_code == 401
+async def test_only_a_signed_in_person_can_ask_and_read_steps(client: AsyncClient) -> None:
+    asked = await client.post("/api/ask", json={"question": QUESTION})
+    read = await client.get("/api/ask/1/trace")
+
+    assert [asked.status_code, read.status_code] == [401, 401]

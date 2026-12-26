@@ -1,4 +1,4 @@
-"""Questions and their answers, sent statement by statement (FR-30, FR-31, D-63)."""
+"""Questions and their answers, sent statement by statement (FR-30, FR-31, FR-64, D-63)."""
 
 import logging
 from collections.abc import AsyncGenerator
@@ -11,12 +11,12 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from qdrant_client.http.exceptions import ApiException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.answer import Answer
+from app.agents.answer import Answer, TraceStep
 from app.agents.state import Statement
 from app.api.dependencies import AnswerConnections, DatabaseSession
 from app.auth.dependencies import CurrentScope
 from app.db.models import AnswerCitation, AuditEntry, ChatMessage
-from app.db.repositories.chats import StoredQuestion, add_question
+from app.db.repositories.chats import StoredQuestion, add_question, find_trace
 from app.llm.ollama_client import LanguageModelFailed
 from app.retrieval.evidence_pack import EvidenceItem
 from app.retrieval.model_service_client import ModelServiceFailed
@@ -142,3 +142,12 @@ async def store_answer(
     session.add_all(citations)
     await session.commit()
     return citations
+
+
+@router.get("/{message_id}/trace")
+async def read_trace(
+    message_id: int, session: DatabaseSession, scope: CurrentScope
+) -> list[TraceStep]:
+    """Show the steps of an answer to the person who asked: what each one did, and when."""
+    trace = await find_trace(session, scope, message_id)
+    return [TraceStep.model_validate(step) for step in trace]

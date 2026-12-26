@@ -1,6 +1,6 @@
 """A person's own questions and answers, and the audit log of all questions (FR-53, D-63)."""
 
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,3 +49,24 @@ async def find_chat_session(
     if chat_session is None:
         raise NotInScope("Chat not found")
     return chat_session
+
+
+async def find_trace(
+    session: AsyncSession, scope: AccessScope, message_id: int
+) -> list[dict[str, Any]]:
+    """Return what each step of an answer did, only to the person who asked the question."""
+    require_scope(scope)
+    query = (
+        select(ChatMessage.trace)
+        .join(ChatSession, ChatSession.id == ChatMessage.chat_session_id)
+        .where(
+            ChatMessage.id == message_id,
+            ChatSession.user_id == scope.user_id,
+            # The steps show evidence, which can come from any team that the person saw then.
+            ChatMessage.scope_team_ids.contained_by(list(scope.team_ids)),
+        )
+    )
+    trace = await session.scalar(query)
+    if trace is None:
+        raise NotInScope("Answer not found")
+    return trace
