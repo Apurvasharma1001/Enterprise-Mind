@@ -139,10 +139,7 @@ def describe_files(files: list[FileFact], lists_them: bool) -> list[str]:
 
 def describe_evidence(evidence: Evidence) -> str:
     """Name what shows a fact, with its address on GitHub."""
-    if evidence.path is None:
-        return f"GitHub's language statistics, {evidence.url}"
-    line = f" line {evidence.line}" if evidence.line is not None else ""
-    return f"{evidence.path}{line}, {evidence.url}"
+    return f"{evidence.place}, {evidence.url}"
 
 
 async def describe_project(
