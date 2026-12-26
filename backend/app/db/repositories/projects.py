@@ -3,7 +3,7 @@
 A project is visible to whoever sees its team, and a repository through the projects that link it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,11 +72,15 @@ async def get_project_repository(
     return await session.scalar(query)
 
 
-async def list_repositories(session: AsyncSession, scope: AccessScope) -> Sequence[Repository]:
-    """List the repositories linked to the projects in scope, each once."""
+async def list_repositories(
+    session: AsyncSession, scope: AccessScope, project_ids: Collection[int] | None = None
+) -> Sequence[Repository]:
+    """List the repositories linked to the projects in scope, or only to some of them, each once."""
     require_scope(scope)
     # The join gives a row for every project in scope that links the repository; DISTINCT keeps one.
     query = linked_repositories(scope).distinct().order_by(Repository.owner, Repository.name)
+    if project_ids is not None:
+        query = query.where(Project.id.in_(project_ids))
     return (await session.scalars(query)).all()
 
 

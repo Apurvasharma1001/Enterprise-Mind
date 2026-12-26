@@ -14,7 +14,7 @@ from tests.fake_model_service import FakeModelService
 
 pytestmark = pytest.mark.anyio
 
-type SearchAs = Callable[[str, str], Awaitable[list[FoundChunk]]]
+type SearchAs = Callable[..., Awaitable[list[FoundChunk]]]
 
 COMMIT = "1111111111111111111111111111111111111111"
 QUESTION = "How does somebody log in?"
@@ -33,14 +33,15 @@ LOGIN = Chunk(
 def search_as(
     session: AsyncSession, demo_users: dict[str, User], chunk_index: ChunkIndex
 ) -> SearchAs:
-    """Return a function that searches as the demo user with a first name."""
+    """Return a function that searches as the demo user with a first name, or in some projects."""
     chunk_search = ChunkSearch(
         chunk_index.qdrant, chunk_index.model_service, chunk_index.collection
     )
 
-    async def search(first_name: str, question: str) -> list[FoundChunk]:
+    async def search(first_name: str, question: str, *projects: Project) -> list[FoundChunk]:
         scope = await resolve_access_scope(session, demo_users[first_name])
-        return await chunk_search.find_chunks(session, scope, question, limit=10)
+        project_ids = [project.id for project in projects] if projects else None
+        return await chunk_search.find_chunks(session, scope, question, 10, project_ids)
 
     return search
 
@@ -101,6 +102,22 @@ async def test_org_manager_finds_every_teams_repositories(
         "technova/payment-gateway",
         "technova/sales-dashboard",
     ]
+
+
+async def test_search_in_some_projects_finds_only_those_in_scope(
+    search_as: SearchAs,
+    demo_projects: dict[str, Project],
+    indexed_repositories: dict[str, Repository],
+) -> None:
+    payment_gateway, sales = demo_projects["Payment Gateway"], demo_projects["Sales Dashboard"]
+
+    assert list_names(await search_as("Meera", QUESTION, payment_gateway)) == [
+        "technova/payment-gateway"
+    ]
+    assert list_names(await search_as("Kavya", QUESTION, payment_gateway, sales)) == [
+        "technova/payment-gateway"
+    ]
+    assert await search_as("Kavya", QUESTION, sales) == []
 
 
 async def test_team_without_repositories_finds_nothing_and_asks_no_model(

@@ -1,5 +1,6 @@
 """Search the chunks of the repositories that a user may see (SRS 3.5, FR-36, D-56)."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -41,10 +42,18 @@ class ChunkSearch:
     collection: str = CHUNK_COLLECTION
 
     async def find_chunks(
-        self, session: AsyncSession, scope: AccessScope, question: str, limit: int
+        self,
+        session: AsyncSession,
+        scope: AccessScope,
+        question: str,
+        limit: int,
+        project_ids: Collection[int] | None = None,
     ) -> list[FoundChunk]:
-        """Find the chunks that fit the question best in the repositories in scope, best first."""
-        candidates = await self.find_candidates(session, scope, question)
+        """Find the chunks that fit the question best in the repositories in scope, best first.
+
+        With project ids, only the repositories of these projects are searched.
+        """
+        candidates = await self.find_candidates(session, scope, question, project_ids)
         if not candidates:
             return []
         passages = [candidate.chunk.passage for candidate in candidates]
@@ -52,14 +61,18 @@ class ChunkSearch:
         return order_by_both_places(candidates, scores)[:limit]
 
     async def find_candidates(
-        self, session: AsyncSession, scope: AccessScope, question: str
+        self,
+        session: AsyncSession,
+        scope: AccessScope,
+        question: str,
+        project_ids: Collection[int] | None = None,
     ) -> list[FoundChunk]:
         """Search by meaning and by words in the repositories in scope and merge the results."""
         require_scope(scope)
         # Read again for every search, so a repository that was just unlinked is no longer found.
         name_of_id = {
             repository.github_id: f"{repository.owner}/{repository.name}"
-            for repository in await list_repositories(session, scope)
+            for repository in await list_repositories(session, scope, project_ids)
         }
         if not name_of_id:
             return []

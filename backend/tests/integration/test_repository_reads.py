@@ -18,8 +18,12 @@ async def listed_names(session: AsyncSession, scope: AccessScope, project: Proje
     return [repository.name for repository in repositories]
 
 
-async def names_in_scope(session: AsyncSession, scope: AccessScope) -> list[str]:
-    return [repository.name for repository in await list_repositories(session, scope)]
+async def names_in_scope(
+    session: AsyncSession, scope: AccessScope, *projects: Project
+) -> list[str]:
+    """The repositories of all projects in scope, or only of those given."""
+    project_ids = [project.id for project in projects] if projects else None
+    return [repository.name for repository in await list_repositories(session, scope, project_ids)]
 
 
 async def found_in_scope(
@@ -122,3 +126,17 @@ async def test_repository_linked_to_two_projects_in_scope_is_listed_once(
 
     assert await names_in_scope(session, scope) == ["deploy-pipeline", "payment-gateway"]
     assert await get_repository(session, scope, shared.id) is shared
+
+
+async def test_repositories_of_some_projects_are_only_those_in_scope(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    demo_projects: dict[str, Project],
+    linked_repositories: dict[str, Repository],
+) -> None:
+    scope = await resolve_access_scope(session, demo_users["Kavya"])
+    in_scope, out_of_scope = demo_projects["Payment Gateway"], demo_projects["Sales Dashboard"]
+
+    assert await names_in_scope(session, scope, in_scope, out_of_scope) == ["payment-gateway"]
+    assert await names_in_scope(session, scope, out_of_scope) == []
+    assert await list_repositories(session, scope, project_ids=[]) == []

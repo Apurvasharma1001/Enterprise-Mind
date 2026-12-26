@@ -24,6 +24,7 @@ from app.db.repositories.projects import (
     list_project_members,
     list_project_repositories,
     list_projects,
+    list_repositories,
 )
 from app.github.repository_url import RepositoryReference
 from app.retrieval import project_facts, project_graph, project_names
@@ -93,6 +94,7 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     "remove_project_member": lambda session: project_edits.remove_project_member(
         session, NO_SCOPE, 1, 1
     ),
+    "list_repositories": lambda session: list_repositories(session, NO_SCOPE),
     "list_project_repositories": lambda session: list_project_repositories(session, NO_SCOPE, 1),
     "get_project_repository": lambda session: get_project_repository(session, NO_SCOPE, 1, 1),
     "link_repository": lambda session: repository_links.link_repository(
