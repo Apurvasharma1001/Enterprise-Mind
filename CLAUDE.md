@@ -75,7 +75,7 @@ enterprisemind/
           project_edits.py      adding and changing projects and their members
           repository_links.py   linking GitHub repositories to projects and unlinking them
           sync_jobs.py          sync jobs and their stages (no scope: a job holds no knowledge)
-          chats.py              a person's own questions and answers, and the audit log (D-63)
+          chats.py              a person's own questions, answers and ratings, and the audit log (D-63, D-64)
       github/
         client.py               REST client with rate-limit handling
         cloner.py               blobless clone, fetch, diff
@@ -123,7 +123,7 @@ enterprisemind/
         wording.py              "1 commit" or "3 commits", "a, b and c"
         research.py             pieces of code and documents that fit what a plan looks for
         knowledge_graph.py      what a project shares with others in scope, from Neo4j
-        memory.py
+        memory.py               a follow-up question in full, written by the model from what was asked before (D-64)
         reasoning.py            the answer as short statements, written by the model from the evidence (D-62)
         verification.py         checks the numbers and names of a statement against its sources
         fixed_replies.py        what is said when nothing can be looked up or nothing answers
@@ -185,7 +185,7 @@ enterprisemind/
     export_gguf.py
     Modelfile
   evaluation/
-    benchmark/                  questions.jsonl with gold answers; search_*.jsonl with the files and lines that answer each question (D-56); planner_*.jsonl with the right plans for each question (D-60)
+    benchmark/                  questions.jsonl with gold answers; search_*.jsonl with the files and lines that answer each question (D-56); planner_*.jsonl with the right plans for each question (D-60); follow_up_*.jsonl the same for questions that go on from earlier ones (D-64)
     run_benchmark.py
     run_leakage_tests.py
     run_ablation.py
@@ -241,7 +241,7 @@ cd backend && uv run python -m scripts.ask_model "Say hello in five words."   se
 cd backend && uv run python -m scripts.show_plan rohan.das@technova.test "Who works on the auth service?"   print how a question is planned
 cd backend && uv run python -m scripts.measure_planner meera.krishnan@technova.test ../evaluation/benchmark/planner_questions.jsonl   measure the Planner
 cd backend && uv run python -m scripts.show_evidence rohan.das@technova.test "How does login work?"   print the evidence for a question
-cd backend && uv run python -m scripts.ask_as_user rohan.das@technova.test "How does login work?"   ask a question as a demo person
+cd backend && uv run python -m scripts.ask_as_user rohan.das@technova.test "How does login work?"   ask a question as a demo person; more questions make a conversation
 ollama create enterprisemind:4b -f training/Modelfile      (PowerShell)
 nvidia-smi                                   check the GPU is visible in WSL2
 ```

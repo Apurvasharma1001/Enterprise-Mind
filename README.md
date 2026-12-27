@@ -211,7 +211,7 @@ cd backend
 uv run python -m scripts.ask_model "Say hello in five words."
 ```
 
-The model sees only this sentence, so it knows nothing about the projects. If the script says that the connection failed, Ollama or the container is not running: start Ollama from the Windows Start menu, and the container with `docker compose up -d`. `uv run pytest -m live` runs the six tests that ask the real model; `uv run pytest` leaves them out.
+The model sees only this sentence, so it knows nothing about the projects. If the script says that the connection failed, Ollama or the container is not running: start Ollama from the Windows Start menu, and the container with `docker compose up -d`. `uv run pytest -m live` runs the nine tests that ask the real model; `uv run pytest` leaves them out.
 
 The Planner Agent uses the model to turn a question into a plan (SRS D-60). The model says which of nine topics the question is about and which project it names, and code finds that project among those the person may see. This prints the plan:
 
@@ -247,7 +247,19 @@ uv run python -m scripts.ask_as_user rohan.das@technova.test "How complete is th
 
 The first statement comes after one to four seconds, a long answer is complete after about six, and starting the script takes two. After a pause of half an hour, the first answer takes about five seconds longer, because Ollama has to load the model again. The third question gets "I can't find that within your access scope", because Rohan may not see the Payment Service; vikram.singh@technova.test gets an answer. The instructions for the model are in `app/llm/prompts/reasoning.txt`.
 
-The API gives the same answers and stores them (SRS D-63). On the docs page, sign in as above and run `POST /api/ask` with a question. The page shows the reply once it is complete: the ids of the chat and the question, each statement, and the sources. To go on in the same chat, send its `chat_session_id` with the next question. `GET /api/ask/{message_id}/trace` shows what each step of an answer did and how long it took, but only to the person who asked. To see the statements arrive one by one, put an access token into `TOKEN` as for the sync status, then:
+A question can also go on from the ones before it. The Memory Agent then lets the model write it in full first, and the other agents work with that (SRS D-64). Several questions make one conversation:
+
+```bash
+uv run python -m scripts.ask_as_user rohan.das@technova.test "Who works on the auth service?" "How complete is it?" "What about the inventory api?"
+```
+
+Before each further answer, the script prints how the question was understood, such as "In full: How complete is the auth service?". This takes about 0.3 seconds. The instructions are in `app/llm/prompts/memory.txt`. `evaluation/benchmark` holds 60 follow-up questions, each with the conversation before it and its right plan, and 62 more in `follow_up_tuning_questions.jsonl` that were used to improve the instructions. This counts how many of the 60 get a right plan:
+
+```bash
+uv run python -m scripts.measure_planner meera.krishnan@technova.test ../evaluation/benchmark/follow_up_questions.jsonl
+```
+
+The API gives the same answers and stores them (SRS D-63). On the docs page, sign in as above and run `POST /api/ask` with a question. The page shows the reply once it is complete: the ids of the chat and the question, each statement, and the sources. To go on in the same chat, send its `chat_session_id` with the next question, which can then be as short as "How complete is it?". `GET /api/ask/{message_id}/trace` shows what each step of an answer did and how long it took, but only to the person who asked. With `POST /api/ask/{message_id}/feedback`, the same person can rate the answer as `helpful` or `not_helpful` and add a comment; a new rating takes the place of the last one (SRS D-64). To see the statements arrive one by one, put an access token into `TOKEN` as for the sync status, then:
 
 ```bash
 curl -N -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
