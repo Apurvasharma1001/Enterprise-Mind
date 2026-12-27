@@ -14,7 +14,7 @@ EVIDENCE = {
 
 
 def test_sources_are_only_the_evidence_that_the_statements_name() -> None:
-    answer = Answer()
+    answer = Answer("Is it active?")
     answer.evidence = EVIDENCE
     answer.statements = [ACTIVE, FIXED_REPLY]
 

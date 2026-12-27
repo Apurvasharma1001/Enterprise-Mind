@@ -23,11 +23,12 @@ from app.analysis.chunker import Chunk, ChunkKind
 from app.analysis.file_inventory import InventoryFile
 from app.auth.access_scope import resolve_access_scope
 from app.db.models import Repository, User
+from app.db.repositories.chats import EarlierQuestion
 from app.knowledge.postgres_writer import replace_files
 from app.knowledge.vector_writer import ChunkIndex
 from app.llm.ollama_client import OllamaClient
 from app.retrieval.evidence_pack import EvidenceItem
-from tests.fake_ollama import FakeOllama, plan, reply, say
+from tests.fake_ollama import FakeOllama, in_full, plan, reply, say
 
 pytestmark = pytest.mark.anyio
 
@@ -83,9 +84,9 @@ def ask_as(
     async def ask(first_name: str, *replies: str) -> FinishedAnswer:
         scope = await resolve_access_scope(session, demo_users[first_name])
         model = FakeOllama(*replies)
-        answer = Answer()
+        answer = Answer(QUESTION)
         async with model.connect() as ollama:
-            sent = [part async for part in answer.write(connect(ollama), scope, QUESTION)]
+            sent = [part async for part in answer.write(connect(ollama), scope)]
         assert model.replies == []
         assert [part for part in sent if isinstance(part, Statement)] == answer.statements
         steps = [step.name for step in answer.trace]
@@ -105,6 +106,30 @@ async def test_statements_cite_the_evidence_that_the_agents_collected(ask_as: As
     assert answer.steps[0] == "planner"
     assert set(answer.steps[1:4]) == set(COLLECTING_STEPS)
     assert answer.steps[4:] == ["evidence_pack", "reasoning"]
+
+
+async def test_follow_up_is_written_in_full_before_anything_else(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    connect: Callable[[OllamaClient], Connections],
+) -> None:
+    scope = await resolve_access_scope(session, demo_users["Rohan"])
+    complete = "Who works on Deploy Pipeline?"
+    model = FakeOllama(
+        in_full(complete), plan("people", "Deploy Pipeline"), reply(ROHAN_IS_A_MEMBER)
+    )
+    answer = Answer("And who works on it?", [EarlierQuestion("How far is it?", "It is done.")])
+    async with model.connect() as ollama:
+        async for _ in answer.write(connect(ollama), scope):
+            pass
+
+    assert answer.question == complete
+    assert (answer.trace[0].name, answer.trace[0].result) == ("memory", {"question": complete})
+    # The Planner and the Reasoning Agent get nothing else of the chat.
+    assert model.asked[1] == complete
+    assert model.asked[2].endswith(f"\nQuestion: {complete}\n")
+    assert "How far is it?" not in model.asked[2]
+    assert answer.statements == [ROHAN_IS_A_MEMBER]
 
 
 async def test_hidden_project_gets_the_same_reply_as_one_that_does_not_exist(
@@ -244,7 +269,7 @@ async def test_statement_is_sent_while_the_model_writes_the_next_one(
     arrived = []
     model = FakeOllama(plan("people", "Deploy Pipeline"), write_in_two_pieces())
     async with model.connect() as ollama, asyncio.timeout(5):
-        async for part in Answer().write(connect(ollama), scope, QUESTION):
+        async for part in Answer(QUESTION).write(connect(ollama), scope):
             if isinstance(part, Statement):
                 arrived.append(part)
                 first_statement_arrived.set()
@@ -264,10 +289,10 @@ async def test_trace_holds_when_each_step_ran_and_what_it_found(
         return httpx.Response(200, json={"message": {"content": replies.pop(0)}})
 
     scope = await resolve_access_scope(session, demo_users["Rohan"])
-    answer = Answer()
+    answer = Answer(QUESTION)
     transport = httpx.MockTransport(answer_after_a_while)
     async with OllamaClient("http://ollama.test", "m", transport) as ollama:
-        async for _ in answer.write(connect(ollama), scope, QUESTION):
+        async for _ in answer.write(connect(ollama), scope):
             pass
 
     steps = {step.name: step for step in answer.trace}
@@ -304,7 +329,7 @@ async def test_model_stops_when_the_reader_leaves(
     async with model.connect() as ollama:
 
         async def read() -> None:
-            async for _ in Answer().write(connect(ollama), scope, QUESTION):
+            async for _ in Answer(QUESTION).write(connect(ollama), scope):
                 pass
 
         # The web server ends the request of a reader who has left in the same way.

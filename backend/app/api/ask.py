@@ -96,9 +96,9 @@ async def answer_question(
     message = stored.message
     started = AnswerStarted(chat_session_id=message.chat_session_id, message_id=message.id)
     yield ServerSentEvent(data=started, event=STARTED_EVENT)
-    answer = Answer()
+    answer = Answer(message.question, stored.earlier_questions)
     try:
-        async for progress in answer.write(connections, scope, message.question):
+        async for progress in answer.write(connections, scope):
             if isinstance(progress, Statement):
                 yield ServerSentEvent(data=progress, event=STATEMENT_EVENT)
             elif "evidence" in progress.result:
@@ -126,13 +126,14 @@ async def log_evidence(
 async def store_answer(
     session: AsyncSession, message: ChatMessage, answer: Answer
 ) -> list[AnswerCitation]:
+    # PostgreSQL cannot store the NUL character, which a file can hold and the model can copy.
+    message.complete_question = answer.question.replace("\0", "")
     message.statements = [statement.model_dump() for statement in answer.statements]
     message.trace = [step.model_dump(mode="json") for step in answer.trace]
     citations = [
         AnswerCitation(
             message_id=message.id,
             number=number,
-            # A file can hold the NUL character, which PostgreSQL cannot store.
             text=item.text.replace("\0", ""),
             url=item.url,
             place=item.place,

@@ -25,6 +25,9 @@ class ChatMessage(Base):
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
     chat_session_id: Mapped[int] = mapped_column(ForeignKey("chat_sessions.id"))
     question: Mapped[str] = mapped_column(Text)
+    # The question in full: as the Memory Agent has written it (D-64), or the same if it began the
+    # chat. Missing together with the answer.
+    complete_question: Mapped[str | None] = mapped_column(Text)
     # What the person could see when they asked. Whoever has lost one of these teams since then
     # may no longer read the answer (D-63).
     scope_team_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer))

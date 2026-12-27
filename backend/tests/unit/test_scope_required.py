@@ -11,7 +11,12 @@ from app.agents.structured_data import collect_facts
 from app.auth.access_scope import ScopeRequired
 from app.db.models import ProjectStatus, Role
 from app.db.repositories import hierarchy_edits, project_edits, repository_links, user_edits
-from app.db.repositories.chats import add_question, find_chat_session, find_trace
+from app.db.repositories.chats import (
+    add_question,
+    find_chat_session,
+    find_trace,
+    list_earlier_questions,
+)
 from app.db.repositories.hierarchy import (
     get_department,
     get_team,
@@ -149,6 +154,7 @@ SCOPED_CALLS: dict[str, Callable[[AsyncSession], Awaitable[object]]] = {
     ),
     "add_question": lambda session: add_question(session, NO_SCOPE, QUESTION, None),
     "find_chat_session": lambda session: find_chat_session(session, NO_SCOPE, 1),
+    "list_earlier_questions": lambda session: list_earlier_questions(session, NO_SCOPE, 1),
     "find_trace": lambda session: find_trace(session, NO_SCOPE, 1),
 }
 

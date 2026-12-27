@@ -1,5 +1,6 @@
 """What the workflow knows about a question while it is being answered (SRS 3.4, D-62)."""
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import TypedDict
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agents.planner import Plan
 from app.auth.access_scope import AccessScope
+from app.db.repositories.chats import EarlierQuestion
 from app.retrieval.evidence_pack import EvidenceItem
 from app.retrieval.project_names import FoundProject
 
@@ -43,7 +45,9 @@ class CheckedStatement(BaseModel):
 class AnswerState(TypedDict, total=False):
     """Each step reads what the steps before it have found, and adds its own part."""
 
+    # If it goes on from earlier ones, the Memory Agent writes it in full.
     question: str
+    earlier_questions: Sequence[EarlierQuestion]
     scope: AccessScope
     plan: Plan
     projects: list[FoundProject]

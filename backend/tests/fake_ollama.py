@@ -9,6 +9,11 @@ from app.agents.state import Statement
 from app.llm.ollama_client import OllamaClient
 
 
+def in_full(question: str) -> str:
+    """The reply that completes a question."""
+    return json.dumps({"complete_question": question})
+
+
 def plan(topic: str, project: str | None = None, language: str | None = None) -> str:
     """The reply that plans to look up one topic."""
     fields = {"folder": None, "language": language, "project": project, "search": None}

@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from typing import Any, cast
 
 from langgraph.types import TaskResultPayload
@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.agents.state import Statement
 from app.agents.workflow import Connections, answer_workflow
 from app.auth.access_scope import AccessScope
+from app.db.repositories.chats import EarlierQuestion
 from app.retrieval.evidence_pack import EvidenceItem
 
 
@@ -27,7 +28,10 @@ class TraceStep(BaseModel):
 class Answer:
     """An answer while it is written: its statements, their evidence and the steps so far."""
 
-    def __init__(self) -> None:
+    def __init__(self, question: str, earlier_questions: Sequence[EarlierQuestion] = ()) -> None:
+        # Once the Memory Agent is done, this is the question in full.
+        self.question = question
+        self.earlier_questions = earlier_questions
         self.statements: list[Statement] = []
         self.evidence: dict[str, EvidenceItem] = {}
         self.trace: list[TraceStep] = []
@@ -39,13 +43,17 @@ class Answer:
         return {number: item for number, item in self.evidence.items() if number in named}
 
     async def write(
-        self, connections: Connections, scope: AccessScope, question: str
+        self, connections: Connections, scope: AccessScope
     ) -> AsyncGenerator[Statement | TraceStep, None]:
         """Yield each statement as soon as it is checked, and each step as soon as it is done."""
         began_at = time.perf_counter()
         started_ms: dict[str, int] = {}
         workflow = answer_workflow.astream(
-            {"question": question, "scope": scope},
+            {
+                "question": self.question,
+                "earlier_questions": self.earlier_questions,
+                "scope": scope,
+            },
             context=connections,
             stream_mode=["custom", "tasks"],
             version="v2",
@@ -68,6 +76,7 @@ class Answer:
                     result=cast(TaskResultPayload, task)["result"],
                 )
                 self.trace.append(step)
+                self.question = step.result.get("question", self.question)
                 self.evidence = step.result.get("evidence", self.evidence)
                 yield step
 

@@ -46,7 +46,7 @@ from app.llm.ollama_client import OllamaClient
 from app.retrieval.evidence_pack import EvidenceItem
 from app.retrieval.model_service_client import ModelServiceClient
 from app.retrieval.vector_search import ChunkSearch
-from tests.fake_ollama import FakeOllama, plan, reply, say
+from tests.fake_ollama import FakeOllama, in_full, plan, reply, say
 
 pytestmark = pytest.mark.anyio
 
@@ -137,7 +137,7 @@ async def test_question_is_stored_with_its_answer_and_the_sources(
     await session.rollback()
 
     message = await session.get_one(ChatMessage, read_message_id(response))
-    assert message.question == QUESTION
+    assert (message.question, message.complete_question) == (QUESTION, QUESTION)
     assert message.statements == [ROHAN_IS_A_MEMBER.model_dump()]
     citations = (await session.scalars(select(AnswerCitation))).all()
     [source] = read_events(response)[-1][1]
@@ -171,16 +171,48 @@ async def test_source_in_a_file_is_stored_even_if_the_file_holds_a_nul_character
     assert read_events(response)[-1][1][0]["place"] == citation.place
 
 
-async def test_next_question_can_continue_the_same_chat(ask_as: AskAs) -> None:
+async def test_next_question_can_continue_the_same_chat(
+    ask_as: AskAs, session: AsyncSession
+) -> None:
     first = read_events(await ask_as("Rohan", PLAN, ANSWER))[0][1]
     chat_session_id = first["chat_session_id"]
 
-    second = await ask_as("Rohan", PLAN, ANSWER, chat_session_id=chat_session_id)
+    second = await ask_as(
+        "Rohan",
+        in_full("Is Deploy Pipeline done?"),
+        PLAN,
+        ANSWER,
+        question="Is it done?",
+        chat_session_id=chat_session_id,
+    )
     in_a_new_chat = await ask_as("Rohan", PLAN, ANSWER)
 
     assert read_events(second)[0][1]["chat_session_id"] == chat_session_id
-    assert read_message_id(second) != first["message_id"]
+    message = await session.get_one(ChatMessage, read_message_id(second))
+    assert (message.question, message.complete_question) == (
+        "Is it done?",
+        "Is Deploy Pipeline done?",
+    )
+    assert message.id != first["message_id"]
     assert read_events(in_a_new_chat)[0][1]["chat_session_id"] != chat_session_id
+
+
+async def test_question_in_full_is_stored_even_if_it_holds_a_nul_character(
+    ask_as: AskAs, session: AsyncSession
+) -> None:
+    first = read_events(await ask_as("Rohan", PLAN, ANSWER))[0][1]
+
+    second = await ask_as(
+        "Rohan",
+        in_full("Is Deploy Pipeline done?\0"),
+        PLAN,
+        ANSWER,
+        question="Is it done?",
+        chat_session_id=first["chat_session_id"],
+    )
+
+    message = await session.get_one(ChatMessage, read_message_id(second))
+    assert message.complete_question == "Is Deploy Pipeline done?"
 
 
 async def test_chat_of_somebody_else_gets_the_same_reply_as_one_that_does_not_exist(

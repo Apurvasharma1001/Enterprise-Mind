@@ -1,4 +1,7 @@
-"""The workflow that answers a question: plan, collect evidence, write and check (SRS 3.4, D-62)."""
+"""The workflow that answers a question: plan, collect evidence, write and check (SRS 3.4, D-62).
+
+In a chat, a step before these writes a question in full that goes on from earlier ones (D-64).
+"""
 
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
@@ -18,6 +21,7 @@ from app.agents.fixed_replies import (
     write_fixed_reply,
 )
 from app.agents.knowledge_graph import collect_shared_items
+from app.agents.memory import complete_question
 from app.agents.planner import Topic, find_planned_projects, plan_question
 from app.agents.reasoning import write_statements
 from app.agents.research import collect_passages
@@ -45,6 +49,18 @@ class Connections:
     graph: AsyncDriver
     chunk_search: ChunkSearch
     ollama: OllamaClient
+
+
+def choose_first_step(state: AnswerState) -> str:
+    return "memory" if state["earlier_questions"] else "planner"
+
+
+async def write_in_full(state: AnswerState, runtime: Runtime[Connections]) -> AnswerState:
+    """Replace the question, so the steps after this one need no other question of the chat."""
+    question = await complete_question(
+        runtime.context.ollama, state["question"], state["earlier_questions"]
+    )
+    return {"question": question}
 
 
 async def make_plan(state: AnswerState, runtime: Runtime[Connections]) -> AnswerState:
@@ -164,6 +180,7 @@ def build_workflow() -> CompiledStateGraph[AnswerState, Connections, AnswerState
     If the facts hold no answer, the workflow searches the code and the documents and tries again.
     """
     workflow = StateGraph(AnswerState, context_schema=Connections)
+    workflow.add_node("memory", write_in_full)
     workflow.add_node("planner", make_plan)
     workflow.add_node("fixed_reply", give_fixed_reply)
     workflow.add_node("structured_data", look_up_facts)
@@ -173,7 +190,8 @@ def build_workflow() -> CompiledStateGraph[AnswerState, Connections, AnswerState
     workflow.add_node("reasoning", write_answer)
     workflow.add_node("wider_search", widen_search)
     workflow.add_node("no_answer", give_no_answer)
-    workflow.add_edge(START, "planner")
+    workflow.add_conditional_edges(START, choose_first_step, ["memory", "planner"])
+    workflow.add_edge("memory", "planner")
     workflow.add_conditional_edges("planner", choose_next_steps, ["fixed_reply", *COLLECTING_STEPS])
     workflow.add_edge(COLLECTING_STEPS, "evidence_pack")
     workflow.add_edge("evidence_pack", "reasoning")

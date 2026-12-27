@@ -5,9 +5,11 @@ from collections.abc import AsyncIterator
 
 import pytest
 
+from app.agents.memory import complete_question
 from app.agents.planner import Topic, plan_question
 from app.agents.reasoning import NO_SOURCE, write_statements
 from app.config import get_settings
+from app.db.repositories.chats import EarlierQuestion
 from app.llm.ollama_client import ChatMessage, LanguageModelFailed, OllamaClient
 from app.retrieval.evidence_pack import EvidenceItem
 
@@ -40,6 +42,25 @@ async def test_model_plans_a_question_about_a_project(ollama: OllamaClient) -> N
 
     assert plan.topics == [Topic.PEOPLE]
     assert plan.project == "Harbour Lights"
+
+
+@pytest.mark.parametrize(
+    ("question", "names"),
+    [
+        ("And how complete is it?", ["harbour lights", "complete"]),
+        ("When did the second one last commit?", ["ben okoro", "harbour lights"]),
+        ("What about Paper Boats?", ["work", "paper boats"]),
+    ],
+)
+async def test_model_writes_a_follow_up_in_full(
+    ollama: OllamaClient, question: str, names: list[str]
+) -> None:
+    answer = "Maria Lopez and Ben Okoro work on Harbour Lights."
+    earlier = [EarlierQuestion("Who works on Harbour Lights?", answer)]
+
+    complete = await complete_question(ollama, question, earlier)
+
+    assert all(name in complete.lower() for name in names)
 
 
 async def test_model_answers_from_its_evidence_and_ignores_an_order_in_a_file(
