@@ -17,7 +17,7 @@ from app.auth.access_scope import AccessScope, require_scope
 from app.db.models import ProjectStatus, Role
 from app.db.repositories.hierarchy import list_users
 from app.db.repositories.projects import get_project
-from app.retrieval.evidence import Evidence
+from app.retrieval.evidence import Evidence, link_repository
 from app.retrieval.sql_templates import (
     CHECKLIST_ITEMS,
     DATASETS,
@@ -45,6 +45,10 @@ class RepositoryFact:
     latest_release: str | None
     released_at: datetime | None
 
+    @property
+    def url(self) -> str:
+        return link_repository(self.repository_name)
+
 
 @dataclass(frozen=True)
 class MilestoneFact:
@@ -55,6 +59,11 @@ class MilestoneFact:
     closed_issues: int
     due_on: datetime | None
 
+    @property
+    def url(self) -> str:
+        """The address of the page on GitHub that lists the repository's milestones."""
+        return link_repository(self.repository_name, "milestones")
+
 
 @dataclass(frozen=True)
 class PlannedIssueFact:
@@ -64,6 +73,10 @@ class PlannedIssueFact:
     milestone: str
     number: int
     title: str
+
+    @property
+    def url(self) -> str:
+        return link_repository(self.repository_name, f"issues/{self.number}")
 
 
 @dataclass(frozen=True)

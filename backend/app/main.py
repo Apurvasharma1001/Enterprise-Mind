@@ -6,7 +6,17 @@ from qdrant_client import AsyncQdrantClient
 from redis.asyncio import Redis
 
 from app.agents.workflow import Connections
-from app.api import ask, auth, health, hierarchy, projects, repositories, sync_events, users
+from app.api import (
+    ask,
+    auth,
+    health,
+    hierarchy,
+    project_facts,
+    projects,
+    repositories,
+    sync_events,
+    users,
+)
 from app.api.error_replies import add_error_replies
 from app.config import get_settings
 from app.db.session import create_database_engine, create_session_factory
@@ -55,6 +65,7 @@ def create_app() -> FastAPI:
         users.router,
         hierarchy.router,
         projects.router,
+        project_facts.router,
         repositories.router,
         sync_events.router,
         ask.router,

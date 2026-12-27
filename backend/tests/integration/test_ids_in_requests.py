@@ -16,6 +16,7 @@ TOO_LARGE = 2**31
     ("method", "path", "body"),
     [
         ("GET", f"/api/projects/{TOO_LARGE}", None),
+        ("GET", f"/api/projects/{TOO_LARGE}/facts", None),
         ("DELETE", f"/api/projects/1/members/{TOO_LARGE}", None),
         ("DELETE", f"/api/projects/1/repositories/{TOO_LARGE}", None),
         ("PATCH", f"/api/users/{TOO_LARGE}", {"full_name": "Dev Patel"}),

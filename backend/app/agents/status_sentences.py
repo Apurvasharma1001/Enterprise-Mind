@@ -43,7 +43,7 @@ def describe_gaps(project: FoundProject, state: ProjectState) -> list[EvidenceIt
     return [
         EvidenceItem(
             f"{fact.repository_name} of {project.unique_name} is not synced yet, {unknown}.",
-            link_repository(fact.repository_name),
+            fact.url,
         )
         for fact in state.repositories
         if fact.last_synced_at is None
@@ -121,7 +121,7 @@ def describe_repositories(
             EvidenceItem(
                 f"Still to do for the milestone {issue.milestone} of {issue.repository_name}:"
                 f' "{issue.title}" (issue {issue.number}).',
-                link_repository(issue.repository_name, f"issues/{issue.number}"),
+                issue.url,
             )
             for issue in state.planned_issues[:LISTED_FACTS]
         ),
@@ -153,7 +153,7 @@ def describe_repository(project: FoundProject, fact: RepositoryFact) -> list[Evi
         published = f", published on {fact.released_at:%Y-%m-%d}" if fact.released_at else ""
         release = f"The latest release of {name} is {fact.latest_release}{published}."
     return [
-        EvidenceItem(f"{join_names(state)}.{push}", link_repository(name)),
+        EvidenceItem(f"{join_names(state)}.{push}", fact.url),
         EvidenceItem(f"{name} has {join_names(issues)}.", link_repository(name, "issues")),
         EvidenceItem(release, link_repository(name, "releases")),
     ]
@@ -168,4 +168,4 @@ def describe_milestone(fact: MilestoneFact, now: datetime) -> EvidenceItem:
     if fact.due_on:
         due = "was due" if fact.due_on.date() < now.date() else "is due"
         text += f", and it {due} on {fact.due_on:%Y-%m-%d}"
-    return EvidenceItem(f"{text}.", link_repository(fact.repository_name, "milestones"))
+    return EvidenceItem(f"{text}.", fact.url)
