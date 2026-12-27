@@ -5,6 +5,10 @@ from datetime import timedelta
 from redis.asyncio import Redis
 
 REFRESH_TOKEN_LIFETIME = timedelta(days=7)
+# The web pages send several requests at once. When the access token has run out, all of them bring
+# the same refresh token, so a used one stays valid for a moment. If it worked only once, one
+# request would get new tokens and the others would sign the person out.
+REUSE_PERIOD = timedelta(seconds=30)
 REFRESH_TOKEN_BYTES = 32
 REDIS_KEY_PREFIX = "refresh_token:"
 
@@ -17,13 +21,12 @@ async def issue_refresh_token(redis: Redis, user_id: int) -> str:
 
 
 async def redeem_refresh_token(redis: Redis, refresh_token: str) -> int | None:
-    """Use up a refresh token and return its user id, or None if it is unknown or expired."""
-    # GETDEL reads and deletes in one step, so a token works only once, even when two requests
-    # bring it at the same moment.
-    user_id = await redis.getdel(build_redis_key(refresh_token))
-    if user_id is None:
-        return None
-    return int(user_id)
+    """Return a refresh token's user id, or None if it is unknown or expired.
+
+    A token that has been used stays valid for REUSE_PERIOD only.
+    """
+    user_id = await redis.getex(build_redis_key(refresh_token), ex=REUSE_PERIOD)
+    return None if user_id is None else int(user_id)
 
 
 async def revoke_refresh_token(redis: Redis, refresh_token: str) -> None:

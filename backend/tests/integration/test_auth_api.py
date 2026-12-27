@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.passwords import hash_password
-from app.auth.refresh_tokens import issue_refresh_token
+from app.auth.refresh_tokens import REUSE_PERIOD, build_redis_key, issue_refresh_token
 from app.db.models import Team, User
 
 pytestmark = pytest.mark.anyio
@@ -82,17 +82,19 @@ async def test_deactivated_user_cannot_log_in(
     assert response.status_code == 401
 
 
-async def test_refresh_token_works_once_and_is_replaced(
+async def test_refresh_token_is_replaced_and_runs_out_soon_after_its_use(
     client: AsyncClient, redis: Redis, demo_users: dict[str, User]
 ) -> None:
     refresh_token = await issue_refresh_token(redis, demo_users["Rohan"].id)
 
-    first_use = await use_refresh_token(client, refresh_token)
-    second_use = await use_refresh_token(client, refresh_token)
+    # Several requests of one page can bring the same token.
+    replies = [await use_refresh_token(client, refresh_token) for _ in range(3)]
 
-    assert first_use.status_code == 200
-    assert second_use.status_code == 401
-    replacement = first_use.json()["refresh_token"]
+    assert [reply.status_code for reply in replies] == [200, 200, 200]
+    replacement = replies[0].json()["refresh_token"]
+    reuse_period = REUSE_PERIOD.total_seconds()
+    assert 0 < await redis.ttl(build_redis_key(refresh_token)) <= reuse_period
+    assert await redis.ttl(build_redis_key(replacement)) > reuse_period
     assert (await use_refresh_token(client, replacement)).status_code == 200
 
 

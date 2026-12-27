@@ -59,7 +59,7 @@ async def refresh(
     redis: RedisClient,
     settings: AppSettings,
 ) -> TokenPair:
-    # Redeeming uses the old refresh token up, so each refresh token works once.
+    # The reply brings a new refresh token, and the old one runs out soon after its use.
     user_id = await redeem_refresh_token(redis, refresh_request.refresh_token)
     user = None if user_id is None else await session.get(User, user_id)
     if user is None or not user.is_active:
