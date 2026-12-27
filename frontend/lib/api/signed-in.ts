@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { ACCESS_COOKIE } from "@/lib/session";
 
@@ -11,9 +11,16 @@ export async function getAsSignedIn<Reply>(path: string): Promise<Reply> {
   try {
     return await getFromApi<Reply>(path, accessToken);
   } catch (error) {
-    // For example, the person has been deactivated since they signed in.
-    if (error instanceof ApiError && error.status === 401) {
-      redirect("/sign-in");
+    if (error instanceof ApiError) {
+      // For example, the person has been deactivated since they signed in.
+      if (error.status === 401) {
+        redirect("/sign-in");
+      }
+      // 404 stands for what does not exist and for what is hidden from the person, 422 for an
+      // address that holds no possible id.
+      if (error.status === 404 || error.status === 422) {
+        notFound();
+      }
     }
     throw error;
   }

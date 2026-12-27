@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const PAGES = [{ path: "/organization", name: "Organization" }];
+const PAGES = [
+  { path: "/projects", name: "Projects" },
+  { path: "/organization", name: "Organization" },
+];
 
 export function Menu() {
   const pathname = usePathname();
