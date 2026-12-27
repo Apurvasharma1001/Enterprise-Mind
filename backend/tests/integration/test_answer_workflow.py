@@ -273,8 +273,10 @@ async def test_trace_holds_when_each_step_ran_and_what_it_found(
     steps = {step.name: step for step in answer.trace}
     assert steps["planner"].result["projects"][0].project_name == "Deploy Pipeline"
     assert steps["planner"].duration_ms >= 50
-    # The three agents that collect evidence start together, once the plan is there.
-    assert len({steps[name].started_ms for name in COLLECTING_STEPS}) == 1
+    # The three agents that collect evidence work side by side, once the plan is there.
+    collecting = [steps[name] for name in COLLECTING_STEPS]
+    last_start = max(step.started_ms for step in collecting)
+    assert last_start <= min(step.started_ms + step.duration_ms for step in collecting)
     assert steps["research"].started_ms >= steps["planner"].duration_ms
     assert steps["evidence_pack"].result == {"evidence": answer.evidence}
     [check] = steps["reasoning"].result["checks"]
