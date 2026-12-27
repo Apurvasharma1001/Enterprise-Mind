@@ -11,7 +11,7 @@ from app.db.repositories.projects import get_project
 from app.retrieval.evidence import Evidence, link_project
 from app.retrieval.evidence_pack import EvidenceItem, put_asked_first, shorten_list
 from app.retrieval.project_graph import SharedItem, list_shared_items
-from app.retrieval.project_names import FoundProject
+from app.retrieval.project_names import FoundProject, add_team
 
 
 async def collect_shared_items(
@@ -75,7 +75,7 @@ def describe_shared_item(project: FoundProject, item: SharedItem) -> EvidenceIte
     others: dict[str, Evidence] = {}
     for use in item.uses:
         if (use.project_name, use.team_name) != (project.project_name, project.team_name):
-            others.setdefault(f"{use.project_name} of the team {use.team_name}", use.evidence)
+            others.setdefault(add_team(use.project_name, use.team_name), use.evidence)
     kind = "dataset" if isinstance(item.category, DatasetKind) else item.category
     text = (
         f"The {kind} {item.name}, which {project.unique_name} uses, is also used by"

@@ -114,6 +114,29 @@ async def test_name_that_two_teams_use_finds_only_the_projects_in_scope_and_tell
     }
 
 
+async def test_name_with_its_team_as_an_answer_writes_it_finds_only_that_project(
+    session: AsyncSession,
+    demo_users: dict[str, User],
+    demo_teams: dict[str, Team],
+    demo_projects: dict[str, Project],
+) -> None:
+    analytics_project = Project(
+        team_id=demo_teams["Analytics"].id,
+        name="Payment Gateway",
+        created_by=demo_users["Karan"].id,
+    )
+    session.add(analytics_project)
+    await session.flush()
+    meera_scope = await scope_of(session, demo_users["Meera"])
+    rohan_scope = await scope_of(session, demo_users["Rohan"])
+
+    for project in await find_projects(session, meera_scope, "payment gateway"):
+        assert await find_projects(session, meera_scope, project.unique_name) == [project]
+        assert await find_projects(session, rohan_scope, project.unique_name) == []
+    # The same team does not make another name alike.
+    assert await find_projects(session, meera_scope, "Payment Doorway of the team Payments") == []
+
+
 @pytest.mark.parametrize("name", ["paymnet gateway", "Payment Gatway", "payment-gateways"])
 async def test_name_with_a_typing_mistake_finds_the_project_only_for_those_who_may_see_it(
     session: AsyncSession,

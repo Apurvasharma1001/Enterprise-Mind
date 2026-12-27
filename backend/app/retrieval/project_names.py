@@ -69,8 +69,9 @@ def has_name(text: str, name: str) -> bool:
 def rate_likeness(name: str, project: FoundProject) -> float:
     """Say how alike a name is to the closest name of a project; 1 means the same."""
     wanted = normalize_name(name)
-    # Two full names of the same owner are alike because of the owner, so these have to be equal.
-    if wanted in [normalize_name(full_name) for full_name in project.repository_names]:
+    # Two full names are alike because of the same owner or team, so these have to be equal.
+    full_names = [*project.repository_names, add_team(project.project_name, project.team_name)]
+    if wanted in [normalize_name(full_name) for full_name in full_names]:
         return 1
     return max(
         SequenceMatcher(None, wanted, normalize_name(each)).ratio() for each in list_names(project)
@@ -86,6 +87,11 @@ def has_part_of_name(project: FoundProject, name: str) -> bool:
 def list_names(project: FoundProject) -> list[str]:
     """List what a project can be called: its name, and its repositories without their owners."""
     return [project.project_name, *(each.partition("/")[2] for each in project.repository_names)]
+
+
+def add_team(project_name: str, team_name: str) -> str:
+    """Name a project with its team, as answers name the projects of other teams."""
+    return f"{project_name} of the team {team_name}"
 
 
 def normalize_name(name: str) -> str:
