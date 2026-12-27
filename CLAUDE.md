@@ -59,7 +59,7 @@ enterprisemind/
         passwords.py            Argon2id hashing
         login.py                email and password check
         tokens.py               JWT create/verify
-        refresh_tokens.py       single-use refresh tokens stored in Redis
+        refresh_tokens.py       refresh tokens stored in Redis; a used one runs out after 30 seconds (D-65)
         access_scope.py         AccessScope and the Access Guard
         edit_rights.py          which roles may change which positions and projects (FR-54)
         dependencies.py         FastAPI dependencies (current_user, scope)
@@ -175,9 +175,15 @@ enterprisemind/
     demo_repos/                 demo repository stories for publish_demo_repos (D-47); marked vendored, so the analysis skips them (D-48)
   model_service/                embeddings + reranker (FastAPI, PyTorch)
   frontend/                     Next.js App Router, TypeScript
+    proxy.ts                    runs before each page: renews the sign-in, or asks for one (D-65)
     app/
+      sign-in/                  the sign-in page, and what signing in and out does
+      (signed-in)/              the pages with the menu, one folder each
     components/
-    lib/api/                    typed API client
+    lib/
+      session.ts                the two cookies that keep a sign-in
+      organization.ts           the lists of departments, teams and people as one hierarchy
+      api/                      typed API client
   training/
     data_generation/            T1-T4 generators and filters
     configs/
@@ -199,9 +205,9 @@ Put new code where it belongs in this layout. Ask before adding a new top-level 
 - PostgreSQL 16, Neo4j 5 Community, Qdrant, Redis 7, Apache Kafka in KRaft mode (single broker).
 - Ollama as the native Windows app, model `enterprisemind:4b` (base `qwen3:4b-instruct-2507-q4_K_M` until the fine-tune is ready).
 - Model service: sentence-transformers / FlagEmbedding with `BAAI/bge-base-en-v1.5` and `BAAI/bge-reranker-base`.
-- Frontend: Next.js (App Router), TypeScript strict, Tailwind CSS, Cytoscape.js for the graph.
+- Frontend: Next.js (App Router) on Node.js 24, TypeScript strict, Tailwind CSS, Cytoscape.js for the graph.
 - Training: Unsloth, TRL, PEFT, bitsandbytes; CUDA 12.8+ (Blackwell).
-- Tooling: `uv` for Python dependencies, `ruff` for lint and format, `mypy` (strict on `app/auth`, `app/retrieval`), `pytest`; `eslint` and `prettier` for the frontend.
+- Tooling: `uv` for Python dependencies, `ruff` for lint and format, `mypy` (strict on `app/auth`, `app/retrieval`), `pytest`; `eslint`, `prettier` and Node.js's own test runner for the frontend.
 
 Ask before adding any dependency not listed here. Prefer the standard library.
 
@@ -225,8 +231,11 @@ cd backend && uv run ruff check . && uv run ruff format .
 cd backend && uv run mypy
 cd model_service && uv run pytest            test without the real models; lint and mypy as in backend/
 cd model_service && uv run pytest -m live    check the real models in the running container
-cd frontend && npm run dev
-cd frontend && npm run lint
+cd frontend && npm ci                        install the packages that package-lock.json lists
+cd frontend && npm run build && npm start    build the web pages and serve them at http://localhost:3000; needs the API
+cd frontend && npm run dev                   the same while changing the pages; takes about 1 GB of memory
+cd frontend && npm run lint                  npm run format repairs the layout
+cd frontend && npm test
 cd backend && uv run python -m scripts.seed_hierarchy ../data/seed/hierarchy.toml
 cd backend && uv run python -m scripts.set_demo_passwords
 cd backend && uv run python -m scripts.check_demo_token     check the demo organization token
@@ -283,6 +292,7 @@ The code is read by examiners who will ask Apurva to explain it. Write it the wa
 - Function components, typed props, no `any`.
 - Data fetching through `lib/api/` only; components never call `fetch` directly.
 - One component per file, file name matches component name (`ProjectCard.tsx`).
+- A test stands next to its file (`session.test.ts`). Node.js runs it without a build, so the files that a test loads import each other by relative path with `.ts`.
 - UI text is plain and specific ("Last synced 5 minutes ago", "Not in your access scope"). No exclamation marks, no emoji.
 
 ### SQL, Cypher and prompts

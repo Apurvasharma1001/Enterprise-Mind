@@ -22,7 +22,15 @@ The code lives in WSL2 Ubuntu 24.04 at `~/enterprisemind`, not under `/mnt/c`. T
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
 
-4. In PowerShell, install Ollama. Then open a new PowerShell window and download the language model (2.5 GB). From then on, Ollama starts with Windows.
+4. In Ubuntu, install Node.js 24 for the web pages. It goes into your home folder, so it needs no password. Open a new Ubuntu window afterwards.
+
+   ```bash
+   mkdir -p ~/.local/lib ~/.local/bin
+   curl -LsSf https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz | tar -xJ -C ~/.local/lib
+   ln -s ~/.local/lib/node-v24.24.0-linux-x64/bin/{node,npm,npx} ~/.local/bin/
+   ```
+
+5. In PowerShell, install Ollama. Then open a new PowerShell window and download the language model (2.5 GB). From then on, Ollama starts with Windows.
 
    ```powershell
    winget install --id Ollama.Ollama
@@ -82,6 +90,25 @@ uv run mypy
 ```
 
 The API answers at http://localhost:8000/api/health. It does not start without Kafka, because linking a repository sends a sync request (SRS D-42).
+
+The web pages run in another WSL2 shell, next to the API:
+
+```bash
+cd frontend
+npm ci
+npm run build
+npm start
+```
+
+Open http://localhost:3000 and sign in with a demo email, such as `kavya.iyer@technova.test`, and the demo password. The first page shows the part of the organization that this person may see: a supervisor the teams that they supervise, a member their own team, and the Org Manager everybody. The other pages are being built (SRS D-65). You stay signed in until you press Sign out, or until seven days have passed without a visit. The pages ask the API at http://localhost:8000; for another address, put it before the command, as in `API_URL=http://localhost:8011 npm start`.
+
+To change the pages, run `npm run dev` instead of the last two commands. It shows every change at once, but takes about 1 GB of memory; the built pages take 0.1 to 0.4 GB. These are the checks:
+
+```bash
+npm run lint     # npm run format repairs the layout
+npm test
+npm run build    # also checks the types
+```
 
 To try signing in, open http://localhost:8000/docs and run `POST /api/auth/login` with a demo email, such as `rohan.das@technova.test`, and the demo password. Press Authorize, paste the `access_token` from the reply, and run `GET /api/me`. The access token lasts 15 minutes; `POST /api/auth/refresh` swaps the refresh token for a new pair.
 
