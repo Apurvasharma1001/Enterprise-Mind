@@ -1,11 +1,12 @@
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Identity, Integer, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.models.base import Base
+from app.db.models.base import Base, build_text_enum
 
 
 class ChatSession(Base):
@@ -50,3 +51,18 @@ class AnswerCitation(Base):
     url: Mapped[str] = mapped_column(Text)
     # The file and its lines, or None for a fact.
     place: Mapped[str | None] = mapped_column(Text)
+
+
+class Rating(StrEnum):
+    HELPFUL = "helpful"
+    NOT_HELPFUL = "not_helpful"
+
+
+class AnswerFeedback(Base):
+    """What the person who asked thinks of an answer, stored for the evaluation (FR-45)."""
+
+    __tablename__ = "answer_feedback"
+
+    message_id: Mapped[int] = mapped_column(ForeignKey("chat_messages.id"), primary_key=True)
+    rating: Mapped[Rating] = mapped_column(build_text_enum(Rating, "rating"))
+    comment: Mapped[str | None] = mapped_column(Text)

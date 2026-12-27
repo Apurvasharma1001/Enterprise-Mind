@@ -36,6 +36,7 @@ TABLES = {
     "chat_sessions",
     "chat_messages",
     "answer_citations",
+    "answer_feedback",
     "audit_log",
 }
 # Written against the schema of revision 0001, in which a supervisor has no department.

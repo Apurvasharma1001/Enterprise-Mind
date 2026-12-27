@@ -1,10 +1,10 @@
-"""Questions and their answers, sent statement by statement (FR-30, FR-31, FR-64, D-63)."""
+"""Questions, their answers and steps, and ratings (FR-30, FR-31, FR-45, FR-64, D-63, D-64)."""
 
 import logging
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from neo4j.exceptions import DriverError, Neo4jError
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -15,8 +15,8 @@ from app.agents.answer import Answer, TraceStep
 from app.agents.state import Statement
 from app.api.dependencies import AnswerConnections, DatabaseSession
 from app.auth.dependencies import CurrentScope
-from app.db.models import AnswerCitation, AuditEntry, ChatMessage
-from app.db.repositories.chats import StoredQuestion, add_question, find_trace
+from app.db.models import AnswerCitation, AuditEntry, ChatMessage, Rating
+from app.db.repositories.chats import StoredQuestion, add_question, find_trace, rate_answer
 from app.llm.ollama_client import LanguageModelFailed
 from app.retrieval.evidence_pack import EvidenceItem
 from app.retrieval.model_service_client import ModelServiceFailed
@@ -25,8 +25,18 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
-# Far more than a question needs. The model's context also has to hold the evidence.
-QUESTION_MAX_LENGTH = 1000
+# Far more than a question or a comment needs. The model's context also has to hold the evidence.
+TEXT_MAX_LENGTH = 1000
+WrittenText = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=TEXT_MAX_LENGTH,
+        # PostgreSQL cannot store the NUL character.
+        pattern=r"^[^\x00]*$",
+    ),
+]
 SERVICE_FAILURES = (LanguageModelFailed, ModelServiceFailed, ApiException, DriverError, Neo4jError)
 NOT_FINISHED = "The answer could not be completed, because a service failed. Please ask again."
 
@@ -43,16 +53,7 @@ class AskRequest(BaseModel):
         json_schema_extra={"examples": [{"question": "How complete is the payment service?"}]}
     )
 
-    question: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True,
-            min_length=1,
-            max_length=QUESTION_MAX_LENGTH,
-            # PostgreSQL cannot store the NUL character.
-            pattern=r"^[^\x00]*$",
-        ),
-    ]
+    question: WrittenText
     # The chat to continue; without one, a new chat begins.
     chat_session_id: int | None = None
 
@@ -73,6 +74,11 @@ class SourceResponse(BaseModel):
     text: str
     url: str
     place: str | None
+
+
+class FeedbackRequest(BaseModel):
+    rating: Rating
+    comment: WrittenText | None = None
 
 
 async def store_question(
@@ -143,6 +149,15 @@ async def store_answer(
     session.add_all(citations)
     await session.commit()
     return citations
+
+
+@router.post("/{message_id}/feedback", status_code=status.HTTP_204_NO_CONTENT)
+async def give_feedback(
+    message_id: int, feedback: FeedbackRequest, session: DatabaseSession, scope: CurrentScope
+) -> None:
+    """Rate an answer as the person who asked. A new rating takes the place of the last one."""
+    await rate_answer(session, scope, message_id, feedback.rating, feedback.comment)
+    await session.commit()
 
 
 @router.get("/{message_id}/trace")

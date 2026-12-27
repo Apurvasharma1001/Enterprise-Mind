@@ -20,10 +20,10 @@ from app.analysis.chunker import Chunk, ChunkKind
 from app.api.ask import (
     FAILED_EVENT,
     NOT_FINISHED,
-    QUESTION_MAX_LENGTH,
     SOURCES_EVENT,
     STARTED_EVENT,
     STATEMENT_EVENT,
+    TEXT_MAX_LENGTH,
     AskRequest,
     answer_question,
     log_evidence,
@@ -464,13 +464,14 @@ async def test_supervisor_with_two_teams_loses_old_answers_together_with_a_team(
     assert new_answer.status_code == 200
 
 
-@pytest.mark.parametrize("question", ["", "   ", "x" * (QUESTION_MAX_LENGTH + 1), "Who\0?"])
+@pytest.mark.parametrize("question", ["", "   ", "x" * (TEXT_MAX_LENGTH + 1), "Who\0?"])
 async def test_question_without_text_or_too_long_is_refused(ask_as: AskAs, question: str) -> None:
     assert (await ask_as("Rohan", question=question)).status_code == 422
 
 
-async def test_only_a_signed_in_person_can_ask_and_read_steps(client: AsyncClient) -> None:
+async def test_only_a_signed_in_person_can_ask_read_steps_and_rate(client: AsyncClient) -> None:
     asked = await client.post("/api/ask", json={"question": QUESTION})
     read = await client.get("/api/ask/1/trace")
+    rated = await client.post("/api/ask/1/feedback", json={"rating": "helpful"})
 
-    assert [asked.status_code, read.status_code] == [401, 401]
+    assert [asked.status_code, read.status_code, rated.status_code] == [401, 401, 401]

@@ -2,7 +2,13 @@
 # against the database.
 from app.db.models.audit_entry import AuditEntry
 from app.db.models.base import Base
-from app.db.models.chat import AnswerCitation, ChatMessage, ChatSession
+from app.db.models.chat import (
+    AnswerCitation,
+    AnswerFeedback,
+    ChatMessage,
+    ChatSession,
+    Rating,
+)
 from app.db.models.contributor import ContributorFile, RepositoryContributor
 from app.db.models.dataset import Dataset, RepositoryDataset
 from app.db.models.github_activity import Issue, Milestone, Release
@@ -17,6 +23,7 @@ from app.db.models.user import Role, User, UserCommitIdentity
 
 __all__ = [
     "AnswerCitation",
+    "AnswerFeedback",
     "AuditEntry",
     "Base",
     "ChatMessage",
@@ -31,6 +38,7 @@ __all__ = [
     "ProjectMember",
     "ProjectRepository",
     "ProjectStatus",
+    "Rating",
     "ReadmeChecklistItem",
     "Release",
     "Repository",

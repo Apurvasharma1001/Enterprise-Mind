@@ -1,13 +1,14 @@
-"""A person's own questions and answers, and the audit log of all questions (FR-53, D-63)."""
+"""A person's own questions, answers and ratings, and the audit log of all (FR-45, FR-53, D-63)."""
 
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.access_scope import AccessScope, require_scope
-from app.db.models import AuditEntry, ChatMessage, ChatSession
+from app.db.models import AnswerFeedback, AuditEntry, ChatMessage, ChatSession, Rating
 from app.db.repositories.hierarchy_edits import NotInScope
 
 # Mostly a question goes on from the last one, which was written in full itself. The others are for
@@ -98,6 +99,24 @@ async def find_trace(
     if trace is None:
         raise NotInScope("Answer not found")
     return trace
+
+
+async def rate_answer(
+    session: AsyncSession, scope: AccessScope, message_id: int, rating: Rating, comment: str | None
+) -> None:
+    """Store what the person who asked thinks of an answer, in place of what they said before."""
+    require_scope(scope)
+    query = select(ChatMessage.id).where(
+        ChatMessage.id == message_id, may_read(scope), ChatMessage.statements.is_not(None)
+    )
+    if await session.scalar(query) is None:
+        raise NotInScope("Answer not found")
+    feedback = {"rating": rating, "comment": comment}
+    await session.execute(
+        insert(AnswerFeedback)
+        .values(message_id=message_id, **feedback)
+        .on_conflict_do_update(index_elements=[AnswerFeedback.message_id], set_=feedback)
+    )
 
 
 def may_read(scope: AccessScope) -> ColumnElement[bool]:
