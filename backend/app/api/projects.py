@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.api.dependencies import DatabaseSession, EditSession
-from app.api.field_types import Description, Name, Percentage
+from app.api.field_types import Description, Id, Name, Percentage
 from app.api.users import UserResponse
 from app.auth.dependencies import CurrentScope
 from app.db.models import ProjectStatus
@@ -25,7 +25,7 @@ class ProjectResponse(BaseModel):
 
 
 class ProjectCreate(BaseModel):
-    team_id: int
+    team_id: Id
     name: Name
     description: Description | None = None
     declared_status: ProjectStatus = ProjectStatus.PLANNED
@@ -49,7 +49,7 @@ class ProjectUpdate(BaseModel):
 
 
 class ProjectMemberRequest(BaseModel):
-    user_id: int
+    user_id: Id
 
 
 @router.get("/projects")
@@ -69,7 +69,7 @@ async def create_project(
 
 @router.get("/projects/{project_id}")
 async def read_project(
-    project_id: int, session: DatabaseSession, scope: CurrentScope
+    project_id: Id, session: DatabaseSession, scope: CurrentScope
 ) -> ProjectResponse:
     project = await project_edits.find_project(session, scope, project_id)
     return ProjectResponse.model_validate(project)
@@ -77,7 +77,7 @@ async def read_project(
 
 @router.patch("/projects/{project_id}")
 async def update_project(
-    project_id: int, project_update: ProjectUpdate, session: EditSession, scope: CurrentScope
+    project_id: Id, project_update: ProjectUpdate, session: EditSession, scope: CurrentScope
 ) -> ProjectResponse:
     changes = project_update.model_dump(exclude_unset=True)
     project = await project_edits.update_project(session, scope, project_id, changes)
@@ -87,7 +87,7 @@ async def update_project(
 
 @router.get("/projects/{project_id}/members")
 async def read_project_members(
-    project_id: int, session: DatabaseSession, scope: CurrentScope
+    project_id: Id, session: DatabaseSession, scope: CurrentScope
 ) -> list[UserResponse]:
     # A project outside the scope gets 404, not an empty list that would confirm it exists.
     await project_edits.find_project(session, scope, project_id)
@@ -97,7 +97,7 @@ async def read_project_members(
 
 @router.post("/projects/{project_id}/members", status_code=status.HTTP_201_CREATED)
 async def add_project_member(
-    project_id: int,
+    project_id: Id,
     member_request: ProjectMemberRequest,
     session: EditSession,
     scope: CurrentScope,
@@ -111,7 +111,7 @@ async def add_project_member(
 
 @router.delete("/projects/{project_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_project_member(
-    project_id: int, user_id: int, session: EditSession, scope: CurrentScope
+    project_id: Id, user_id: Id, session: EditSession, scope: CurrentScope
 ) -> None:
     await project_edits.remove_project_member(session, scope, project_id, user_id)
     await session.commit()

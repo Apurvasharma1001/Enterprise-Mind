@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import DatabaseSession, EditSession
-from app.api.field_types import CommitEmails, Email, GitHubUsername, Name
+from app.api.field_types import CommitEmails, Email, GitHubUsername, Id, Name
 from app.auth.access_scope import AccessScope
 from app.auth.dependencies import CurrentScope, CurrentUser
 from app.db.models import Role, User
@@ -54,8 +54,8 @@ class UserCreate(BaseModel):
     full_name: Name
     github_username: GitHubUsername | None = None
     role: Role
-    team_id: int | None = None
-    department_id: int | None = None
+    team_id: Id | None = None
+    department_id: Id | None = None
 
     @model_validator(mode="after")
     def check_position(self) -> Self:
@@ -69,8 +69,8 @@ class UserUpdate(BaseModel):
     github_username: GitHubUsername | None = None
     is_active: bool | None = None
     role: Role | None = None
-    team_id: int | None = None
-    department_id: int | None = None
+    team_id: Id | None = None
+    department_id: Id | None = None
 
     @field_validator("email", "full_name", "is_active", "role", mode="before")
     @classmethod
@@ -146,7 +146,7 @@ async def create_user(
 
 @router.patch("/users/{user_id}")
 async def update_user(
-    user_id: int, user_update: UserUpdate, session: EditSession, scope: CurrentScope
+    user_id: Id, user_update: UserUpdate, session: EditSession, scope: CurrentScope
 ) -> UserResponse:
     changes = user_update.model_dump(exclude_unset=True)
     user = await user_edits.update_user(session, scope, user_id, changes)

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.answer import Answer, TraceStep
 from app.agents.state import Statement
 from app.api.dependencies import AnswerConnections, DatabaseSession
+from app.api.field_types import Id
 from app.auth.dependencies import CurrentScope
 from app.db.models import AnswerCitation, AuditEntry, ChatMessage, Rating
 from app.db.repositories.chats import StoredQuestion, add_question, find_trace, rate_answer
@@ -55,7 +56,7 @@ class AskRequest(BaseModel):
 
     question: WrittenText
     # The chat to continue; without one, a new chat begins.
-    chat_session_id: int | None = None
+    chat_session_id: Id | None = None
 
 
 class AnswerStarted(BaseModel):
@@ -153,7 +154,7 @@ async def store_answer(
 
 @router.post("/{message_id}/feedback", status_code=status.HTTP_204_NO_CONTENT)
 async def give_feedback(
-    message_id: int, feedback: FeedbackRequest, session: DatabaseSession, scope: CurrentScope
+    message_id: Id, feedback: FeedbackRequest, session: DatabaseSession, scope: CurrentScope
 ) -> None:
     """Rate an answer as the person who asked. A new rating takes the place of the last one."""
     await rate_answer(session, scope, message_id, feedback.rating, feedback.comment)
@@ -162,7 +163,7 @@ async def give_feedback(
 
 @router.get("/{message_id}/trace")
 async def read_trace(
-    message_id: int, session: DatabaseSession, scope: CurrentScope
+    message_id: Id, session: DatabaseSession, scope: CurrentScope
 ) -> list[TraceStep]:
     """Show the steps of an answer to the person who asked: what each one did, and when."""
     trace = await find_trace(session, scope, message_id)

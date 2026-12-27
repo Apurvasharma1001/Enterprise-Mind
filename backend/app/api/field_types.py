@@ -18,6 +18,10 @@ Description = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DESCRIPTION_MAX_LENGTH)
 ]
 Percentage = Annotated[int, Field(ge=0, le=100)]
+# PostgreSQL holds ids as integers of 32 bits. A larger number names nothing, and a query with it
+# would fail.
+MAX_ID = 2**31 - 1
+Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 # Lower case, as the users table stores it. The pattern only rejects values that are plainly
 # not addresses; it does not try to validate every rule of the email format.
 Email = Annotated[

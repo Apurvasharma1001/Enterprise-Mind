@@ -10,6 +10,7 @@ from app.api.dependencies import (
     KafkaProducer,
     StatusChannel,
 )
+from app.api.field_types import Id
 from app.auth.dependencies import CurrentScope
 from app.db.models import SyncReason, SyncStatus
 from app.db.repositories import project_edits, repository_links
@@ -52,7 +53,7 @@ class RepositoryLinkRequest(BaseModel):
 
 @router.get("/projects/{project_id}/repositories")
 async def read_project_repositories(
-    project_id: int, session: DatabaseSession, scope: CurrentScope
+    project_id: Id, session: DatabaseSession, scope: CurrentScope
 ) -> list[RepositoryResponse]:
     # A project outside the scope gets 404, as on its other routes.
     await project_edits.find_project(session, scope, project_id)
@@ -62,7 +63,7 @@ async def read_project_repositories(
 
 @router.post("/projects/{project_id}/repositories", status_code=status.HTTP_201_CREATED)
 async def link_repository(
-    project_id: int,
+    project_id: Id,
     link_request: RepositoryLinkRequest,
     session: EditSession,
     scope: CurrentScope,
@@ -85,7 +86,7 @@ async def link_repository(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def unlink_repository(
-    project_id: int, repository_id: int, session: EditSession, scope: CurrentScope
+    project_id: Id, repository_id: Id, session: EditSession, scope: CurrentScope
 ) -> None:
     await repository_links.unlink_repository(session, scope, project_id, repository_id)
     await session.commit()

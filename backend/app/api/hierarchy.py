@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.api.dependencies import DatabaseSession, EditSession
-from app.api.field_types import Name
+from app.api.field_types import Id, Name
 from app.auth.dependencies import CurrentScope
 from app.db.repositories import hierarchy_edits
 from app.db.repositories.hierarchy import list_departments, list_teams
@@ -31,14 +31,14 @@ class DepartmentRequest(BaseModel):
 
 
 class TeamCreate(BaseModel):
-    department_id: int
+    department_id: Id
     name: Name
-    supervisor_id: int
+    supervisor_id: Id
 
 
 class TeamUpdate(BaseModel):
     name: Name | None = None
-    supervisor_id: int | None = None
+    supervisor_id: Id | None = None
 
     @field_validator("name", "supervisor_id", mode="before")
     @classmethod
@@ -68,7 +68,7 @@ async def create_department(
 
 @router.patch("/departments/{department_id}")
 async def update_department(
-    department_id: int,
+    department_id: Id,
     department_request: DepartmentRequest,
     session: EditSession,
     scope: CurrentScope,
@@ -97,7 +97,7 @@ async def create_team(
 
 @router.patch("/teams/{team_id}")
 async def update_team(
-    team_id: int, team_update: TeamUpdate, session: EditSession, scope: CurrentScope
+    team_id: Id, team_update: TeamUpdate, session: EditSession, scope: CurrentScope
 ) -> TeamResponse:
     changes = team_update.model_dump(exclude_unset=True)
     team = await hierarchy_edits.update_team(session, scope, team_id, changes)
