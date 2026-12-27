@@ -100,7 +100,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:3000 and sign in with a demo email, such as `kavya.iyer@technova.test`, and the demo password. The first page shows the part of the organization that this person may see: a supervisor the teams that they supervise, a member their own team, and the Org Manager everybody. The other pages are being built (SRS D-65). You stay signed in until you press Sign out, or until seven days have passed without a visit. The pages ask the API at http://localhost:8000; for another address, put it before the command, as in `API_URL=http://localhost:8011 npm start`.
+Open http://localhost:3000 and sign in with a demo email, such as `kavya.iyer@technova.test`, and the demo password. The first page lists the projects that this person may see: a supervisor those of the teams that they supervise, a member those of their own team, and the Org Manager all of them. A click on a project opens its page: how complete it is, as an estimate with its signals, what is still to do, and its repositories, people, technologies, datasets and files, with links to what shows them on GitHub (SRS D-66). The page Organization shows the departments, teams and people. The other pages are being built (SRS D-65). You stay signed in until you press Sign out, or until seven days have passed without a visit. The pages ask the API at http://localhost:8000; for another address, put it before the command, as in `API_URL=http://localhost:8011 npm start`.
 
 To change the pages, run `npm run dev` instead of the last two commands. It shows every change at once, but takes about 1 GB of memory; the built pages take 0.1 to 0.4 GB. These are the checks:
 
@@ -262,7 +262,7 @@ uv run python -m scripts.show_evidence rohan.das@technova.test "How does login w
 uv run python -m scripts.show_evidence nisha.kapoor@technova.test "Is any other team using the same dataset as Crop Prediction?"
 ```
 
-Each piece of evidence has a number, which the answer cites, and a link to what shows it: a page on GitHub, or the project's page, such as `/projects/5`, which comes with the web interface. Facts are full sentences. Of a piece of a file, only the place is printed. The second question finds a dataset that the ML Pipeline uses too. Asked by karan.malhotra@technova.test, it finds none, because the ML Pipeline belongs to another team than Karan's.
+Each piece of evidence has a number, which the answer cites, and a link to what shows it: a page on GitHub, or the project's page in the web interface, such as `/projects/5`. Facts are full sentences. Of a piece of a file, only the place is printed. The second question finds a dataset that the ML Pipeline uses too. Asked by karan.malhotra@technova.test, it finds none, because the ML Pipeline belongs to another team than Karan's.
 
 The Reasoning Agent lets the model write the answer from this evidence, in one to three short statements that each name their sources, and the Verification Agent checks every number and name in them (SRS D-62). LangGraph runs all agents in order. This asks a question as a demo person and prints each statement as soon as it is checked, then its sources:
 

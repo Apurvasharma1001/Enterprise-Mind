@@ -52,8 +52,9 @@ enterprisemind/
       api/                      HTTP routes, one file per resource
         auth.py  users.py  hierarchy.py  projects.py  repositories.py
         ask.py  graph.py  webhooks.py  sync_events.py  health.py
+        project_facts.py        everything that a project's page shows, in one reply (D-66)
         dependencies.py         per-request database session, Redis, settings and GitHub client
-        field_types.py          Pydantic types for names, emails, GitHub usernames and more
+        field_types.py          Pydantic types for ids, names, emails, GitHub usernames and more
         error_replies.py        JSON replies for refused edits and failed GitHub requests
       auth/
         passwords.py            Argon2id hashing
@@ -183,6 +184,10 @@ enterprisemind/
     lib/
       session.ts                the two cookies that keep a sign-in
       organization.ts           the lists of departments, teams and people as one hierarchy
+      projects.ts               the words for a project's status and signals, and what shows them
+      found-items.ts            technologies and datasets by kind, each with the files that show it
+      file-tree.ts              the files of a project in their folders
+      dates.ts                  days, and how long ago they were
       api/                      typed API client
   training/
     data_generation/            T1-T4 generators and filters
