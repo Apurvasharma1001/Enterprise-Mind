@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from app.agents.planner import INSTRUCTIONS, Plan, Topic
+from app.agents import memory, planner
+from app.agents.planner import Plan, Topic
 from app.retrieval.project_names import FoundProject
 from scripts.measure_planner import PlannedQuestion, find_mistake
 from scripts.measure_search import read_questions
@@ -10,9 +11,10 @@ from scripts.seed_demo_projects import read_projects
 
 PROJECT_FOLDER = Path(__file__).resolve().parents[3]
 BENCHMARK = PROJECT_FOLDER / "evaluation" / "benchmark"
-QUESTION_FILES = [
-    BENCHMARK / "planner_questions.jsonl",
+MEASURING = [BENCHMARK / "planner_questions.jsonl", BENCHMARK / "follow_up_questions.jsonl"]
+TUNING = [
     BENCHMARK / "planner_tuning_questions.jsonl",
+    BENCHMARK / "follow_up_tuning_questions.jsonl",
 ]
 AUTH_SERVICE = FoundProject(
     1, "Auth Service", "Platform", "Auth Service", ["technova/auth-service"]
@@ -118,7 +120,7 @@ def test_topics_make_no_difference_when_nothing_can_be_looked_up() -> None:
     assert find_mistake(search, [], fits_no_topic) == "topics code_search"
 
 
-@pytest.mark.parametrize("questions_file", QUESTION_FILES, ids=lambda path: path.stem)
+@pytest.mark.parametrize("questions_file", MEASURING + TUNING, ids=lambda path: path.stem)
 def test_questions_name_demo_projects_unless_they_say_otherwise(questions_file: Path) -> None:
     demo_projects = read_projects(PROJECT_FOLDER / "data" / "seed" / "projects.toml")
     names = {project.name for project in demo_projects}
@@ -129,15 +131,22 @@ def test_questions_name_demo_projects_unless_they_say_otherwise(questions_file: 
 
 
 def test_no_question_is_used_for_both_tuning_and_measuring() -> None:
-    measured, tuning = (
-        {question.question for question in read_questions(questions_file, PlannedQuestion)}
-        for questions_file in QUESTION_FILES
+    measuring, tuning = (
+        {
+            (*(earlier.question for earlier in asked.earlier_questions), asked.question)
+            for questions_file in questions_files
+            for asked in read_questions(questions_file, PlannedQuestion)
+        }
+        for questions_files in (MEASURING, TUNING)
     )
 
-    assert not measured & tuning
+    assert not measuring & tuning
 
 
-def test_instructions_name_none_of_the_demo_projects() -> None:
+@pytest.mark.parametrize(
+    "instructions", [planner.INSTRUCTIONS, memory.INSTRUCTIONS], ids=["planner", "memory"]
+)
+def test_instructions_name_none_of_the_demo_projects(instructions: str) -> None:
     demo_projects = read_projects(PROJECT_FOLDER / "data" / "seed" / "projects.toml")
 
-    assert not [project.name for project in demo_projects if project.name in INSTRUCTIONS]
+    assert not [project.name for project in demo_projects if project.name in instructions]

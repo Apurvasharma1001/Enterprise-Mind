@@ -1,5 +1,7 @@
 """Measure how many questions with a known right plan the Planner Agent plans that way (D-60).
 
+A question that goes on from earlier ones is first written in full by the Memory Agent (D-64).
+
 Run from the backend folder, with PostgreSQL and Ollama running:
     uv run python -m scripts.measure_planner meera.krishnan@technova.test \
         ../evaluation/benchmark/planner_questions.jsonl
@@ -14,9 +16,11 @@ from statistics import median
 
 from pydantic import Field
 
+from app.agents.memory import complete_question
 from app.agents.planner import Plan, Topic, find_planned_projects, plan_question
 from app.auth.access_scope import resolve_access_scope
 from app.config import Settings
+from app.db.repositories.chats import EarlierQuestion
 from app.db.repositories.projects import list_projects
 from app.retrieval.project_names import FoundProject
 from scripts.measure_search import QuestionModel, QuestionsNotUsable, read_questions
@@ -26,6 +30,8 @@ from scripts.show_plan import FAILURES, open_planner
 
 class PlannedQuestion(QuestionModel):
     question: str
+    # What was asked before in the same chat, for a question that can go on from it (D-64).
+    earlier_questions: list[EarlierQuestion] = Field(default_factory=list)
     # Each of these sets of topics is right.
     right_topics: list[set[Topic]] = Field(min_length=1)
     # The demo project that the question names in any way, or None if it names none.
@@ -83,11 +89,16 @@ async def measure(settings: Settings, email: str, questions_file: Path) -> None:
             raise QuestionsNotUsable(f"{email} may not see every project of these questions")
         for question in questions:
             started = time.perf_counter()
-            plan = await plan_question(ollama, question.question)
+            in_full = question.question
+            if question.earlier_questions:
+                in_full = await complete_question(ollama, in_full, question.earlier_questions)
+            plan = await plan_question(ollama, in_full)
             seconds.append(time.perf_counter() - started)
-            projects = await find_planned_projects(session, scope, plan, question.question)
+            projects = await find_planned_projects(session, scope, plan, in_full)
             if mistake := find_mistake(plan, projects, question):
-                mistakes.append(f"{question.question}: {mistake}")
+                # A question that was complete already is printed once.
+                asked = " -> ".join(dict.fromkeys([question.question, in_full]))
+                mistakes.append(f"{asked}: {mistake}")
     right = len(questions) - len(mistakes)
     print(f"Right plans: {right} of {len(questions)} ({right / len(questions):.0%})")
     print(f"Time for a plan: {median(seconds):.1f} s in the middle, {max(seconds):.1f} s at most")
