@@ -26,8 +26,9 @@ async def complete_question(
 ) -> str:
     """Let the language model fill in what a question leaves out, such as the project's name."""
     *older, last = earlier_questions
-    # A quoted file can hold the same mark, or lines that look like the next question.
-    last_answer = " ".join(last.answer.replace("</answer>", "").split())
+    # A quoted file can hold lines that look like the next question, so the answer becomes one
+    # line. Without "<", the file cannot end the answer with a mark of its own either.
+    last_answer = " ".join(last.answer.replace("<", "").split())
     conversation = QUESTION_FORM.format(
         older_questions="\n".join(f"- {earlier.question}" for earlier in older) or "none",
         last_question=last.question,
